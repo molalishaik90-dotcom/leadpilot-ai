@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import {
   AlertCircle,
@@ -14,6 +15,7 @@ import {
 import { cn } from "@/lib/cn";
 import { Badge } from "@/components/ui/Badge";
 import { ActionButton } from "@/components/ui/ButtonLink";
+import { LEGAL_SUPPORT_EMAIL } from "@/lib/legal";
 import { PAID_UPGRADE_PLANS, getPlanConfig } from "@/lib/plans";
 
 interface PlanUsagePanelProps {
@@ -257,7 +259,7 @@ export function PlanUsagePanel({
             })}
           </div>
 
-          <div className="flex items-start gap-2.5 rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-xs text-slate-300">
+          <div className="flex items-start gap-2.5 rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-xs leading-relaxed text-slate-300">
             <Mail
               className="mt-0.5 h-4 w-4 shrink-0 text-sky-300"
               aria-hidden="true"
@@ -266,9 +268,23 @@ export function PlanUsagePanel({
               <strong className="font-semibold text-slate-100">
                 Contact to Upgrade:
               </strong>{" "}
-              Online billing is not enabled in this workspace yet. Reach out to
-              your LeadPilot AI team with your gym name to switch to Starter,
-              Growth, or Business.
+              Online card checkout is not enabled inside this workspace yet.
+              Write to{" "}
+              <a
+                href={`mailto:${LEGAL_SUPPORT_EMAIL}`}
+                className="font-semibold text-sky-300 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-200"
+              >
+                {LEGAL_SUPPORT_EMAIL}
+              </a>{" "}
+              with your gym name to switch to Starter, Growth, or Business. See
+              our{" "}
+              <Link
+                href="/refund-policy"
+                className="text-sky-300 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-200"
+              >
+                Refund &amp; Cancellation Policy
+              </Link>
+              .
             </span>
           </div>
         </div>

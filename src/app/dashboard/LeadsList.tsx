@@ -128,6 +128,7 @@ function EditLeadPanel({ lead, onClose }: EditLeadPanelProps) {
 
       {visibleError && (
         <div
+          id={`edit-lead-error-${lead.id}`}
           role="alert"
           className="flex items-start gap-2 rounded-lg border border-red-400/35 bg-red-500/10 p-2.5 text-xs text-red-200"
         >
@@ -143,9 +144,9 @@ function EditLeadPanel({ lead, onClose }: EditLeadPanelProps) {
         <div>
           <label
             htmlFor={`edit-name-${lead.id}`}
-            className="block text-xs font-medium text-slate-300"
+            className="block text-xs font-medium text-slate-200"
           >
-            Name
+            Name <span aria-hidden="true" className="text-sky-300">*</span>
           </label>
           <input
             id={`edit-name-${lead.id}`}
@@ -154,6 +155,10 @@ function EditLeadPanel({ lead, onClose }: EditLeadPanelProps) {
             required
             maxLength={MAX_LEAD_NAME_LENGTH}
             defaultValue={lead.name}
+            aria-invalid={Boolean(visibleError)}
+            aria-describedby={
+              visibleError ? `edit-lead-error-${lead.id}` : undefined
+            }
             onChange={() => {
               if (clientError) setClientError(null);
             }}
@@ -164,18 +169,23 @@ function EditLeadPanel({ lead, onClose }: EditLeadPanelProps) {
         <div>
           <label
             htmlFor={`edit-phone-${lead.id}`}
-            className="block text-xs font-medium text-slate-300"
+            className="block text-xs font-medium text-slate-200"
           >
-            Phone
+            Phone <span aria-hidden="true" className="text-sky-300">*</span>
           </label>
           <input
             id={`edit-phone-${lead.id}`}
             name="phone"
             type="tel"
+            inputMode="tel"
             required
             minLength={MIN_LEAD_PHONE_LENGTH}
             maxLength={MAX_LEAD_PHONE_LENGTH}
             defaultValue={lead.phone}
+            aria-invalid={Boolean(visibleError)}
+            aria-describedby={
+              visibleError ? `edit-lead-error-${lead.id}` : undefined
+            }
             onChange={() => {
               if (clientError) setClientError(null);
             }}
@@ -186,9 +196,9 @@ function EditLeadPanel({ lead, onClose }: EditLeadPanelProps) {
         <div>
           <label
             htmlFor={`edit-source-${lead.id}`}
-            className="block text-xs font-medium text-slate-300"
+            className="block text-xs font-medium text-slate-200"
           >
-            Source
+            Source <span aria-hidden="true" className="text-sky-300">*</span>
           </label>
           <div className="relative mt-1">
             <select
@@ -209,7 +219,7 @@ function EditLeadPanel({ lead, onClose }: EditLeadPanelProps) {
               ))}
             </select>
             <ChevronDown
-              className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-300"
               aria-hidden="true"
             />
           </div>
@@ -219,7 +229,7 @@ function EditLeadPanel({ lead, onClose }: EditLeadPanelProps) {
       <div>
         <label
           htmlFor={`edit-notes-${lead.id}`}
-          className="block text-xs font-medium text-slate-300"
+          className="block text-xs font-medium text-slate-200"
         >
           Notes
         </label>
@@ -229,10 +239,14 @@ function EditLeadPanel({ lead, onClose }: EditLeadPanelProps) {
           rows={2}
           maxLength={MAX_LEAD_NOTES_LENGTH}
           defaultValue={lead.notes ?? ""}
+          aria-invalid={Boolean(visibleError)}
+          aria-describedby={
+            visibleError ? `edit-lead-error-${lead.id}` : undefined
+          }
           onChange={() => {
             if (clientError) setClientError(null);
           }}
-          className="mt-1 w-full resize-y rounded-lg border border-slate-700/80 bg-slate-900/90 px-3 py-2 text-xs text-slate-50 placeholder:text-slate-500 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
+          className="mt-1 w-full resize-y rounded-lg border border-slate-700/80 bg-slate-900/90 px-3 py-2 text-xs text-slate-50 placeholder:text-slate-400 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
         />
       </div>
 
@@ -260,6 +274,7 @@ function EditLeadPanel({ lead, onClose }: EditLeadPanelProps) {
 
 interface LeadItemRowProps {
   lead: LeadRow;
+  gymName?: string | null;
   defaultDueAt: string;
   initialAiUsage?: AiUsageSummary;
   isEditing: boolean;
@@ -279,6 +294,7 @@ interface LeadItemRowProps {
 
 function LeadItemRow({
   lead,
+  gymName,
   defaultDueAt,
   initialAiUsage,
   isEditing,
@@ -450,6 +466,7 @@ function LeadItemRow({
       {isDraftingAi && (
         <AiFollowupGenerator
           fixedLead={lead}
+          gymName={gymName}
           initialUsage={initialAiUsage}
           onClose={onCancelAiDraft}
         />
@@ -474,6 +491,7 @@ function LeadItemRow({
 
 interface LeadsListProps {
   leads: LeadRow[];
+  gymName?: string | null;
   hasError: boolean;
   searchQuery: string;
   defaultDueAt: string;
@@ -483,6 +501,7 @@ interface LeadsListProps {
 /** Interactive organization leads list supporting search, status updates, edit, delete, and reminders. */
 export function LeadsList({
   leads,
+  gymName,
   hasError,
   searchQuery,
   defaultDueAt,
@@ -532,18 +551,21 @@ export function LeadsList({
         className="mt-4 flex flex-col gap-2 sm:flex-row"
       >
         <div className="relative flex-1">
+          <label htmlFor="leads-search-input" className="sr-only">
+            Search leads by name or phone
+          </label>
           <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300"
             aria-hidden="true"
           />
           <input
+            id="leads-search-input"
             type="search"
             name="q"
             maxLength={MAX_SEARCH_QUERY_LENGTH}
             defaultValue={searchQuery}
             placeholder="Search by name or phone..."
-            aria-label="Search leads by name or phone"
-            className="h-10 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
+            className="h-10 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-400 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
           />
         </div>
         <div className="flex gap-2">
@@ -628,6 +650,7 @@ export function LeadsList({
               <LeadItemRow
                 key={lead.id}
                 lead={lead}
+                gymName={gymName}
                 defaultDueAt={reminderDefaultDueAt}
                 initialAiUsage={initialAiUsage}
                 isEditing={editingLeadId === lead.id}

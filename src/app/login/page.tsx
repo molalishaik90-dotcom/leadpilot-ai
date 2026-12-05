@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { AlertCircle, ArrowRight, Lock, Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { ConsentPreferencesButton } from "@/components/consent/ConsentPreferencesButton";
 import { Badge } from "@/components/ui/Badge";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { ActionButton } from "@/components/ui/ButtonLink";
@@ -59,12 +60,8 @@ function LoginForm() {
 
       router.push("/dashboard");
       router.refresh();
-    } catch (err) {
-      setFormError(
-        err instanceof Error
-          ? err.message
-          : "Unable to sign in right now. Please try again."
-      );
+    } catch {
+      setFormError("Unable to sign in right now. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -86,6 +83,7 @@ function LoginForm() {
 
       {visibleError && (
         <div
+          id="login-form-error"
           role="alert"
           className="mt-6 flex items-start gap-2.5 rounded-xl border border-red-400/35 bg-red-500/10 p-3.5 text-sm text-red-200"
         >
@@ -103,23 +101,29 @@ function LoginForm() {
             htmlFor="login-email"
             className="block text-sm font-medium text-slate-200"
           >
-            Email address
+            Email address <span aria-hidden="true" className="text-sky-300">*</span>
           </label>
           <div className="relative mt-1.5">
             <Mail
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300"
               aria-hidden="true"
             />
             <input
               id="login-email"
               name="email"
               type="email"
+              inputMode="email"
               autoComplete="email"
               required
+              aria-invalid={Boolean(visibleError)}
+              aria-describedby={visibleError ? "login-form-error" : undefined}
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (formError) setFormError(null);
+              }}
               placeholder="you@studio.com"
-              className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
+              className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-400 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
             />
           </div>
         </div>
@@ -129,11 +133,11 @@ function LoginForm() {
             htmlFor="login-password"
             className="block text-sm font-medium text-slate-200"
           >
-            Password
+            Password <span aria-hidden="true" className="text-sky-300">*</span>
           </label>
           <div className="relative mt-1.5">
             <Lock
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300"
               aria-hidden="true"
             />
             <input
@@ -143,10 +147,15 @@ function LoginForm() {
               autoComplete="current-password"
               minLength={MIN_PASSWORD_LENGTH}
               required
+              aria-invalid={Boolean(visibleError)}
+              aria-describedby={visibleError ? "login-form-error" : undefined}
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (formError) setFormError(null);
+              }}
               placeholder="Enter your password"
-              className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
+              className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-400 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
             />
           </div>
         </div>
@@ -164,7 +173,7 @@ function LoginForm() {
         </ActionButton>
       </form>
 
-      <p className="mt-6 text-center text-sm text-slate-400">
+      <p className="mt-6 text-center text-sm text-slate-300">
         Don&apos;t have an account yet?{" "}
         <Link
           href="/signup"
@@ -173,6 +182,21 @@ function LoginForm() {
           Sign up
         </Link>
       </p>
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-center text-xs text-slate-300">
+        <Link href="/privacy" className="text-sky-300 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-200">
+          Privacy Policy
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link href="/terms" className="text-sky-300 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-200">
+          Terms
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link href="/cookies" className="text-sky-300 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-200">
+          Cookies
+        </Link>
+        <span aria-hidden="true">·</span>
+        <ConsentPreferencesButton className="text-xs" />
+      </div>
     </section>
   );
 }

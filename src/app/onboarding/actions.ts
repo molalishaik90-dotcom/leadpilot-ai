@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { normalizeTextInput } from "@/lib/security/input";
 import { createClient } from "@/lib/supabase/server";
 
 const MAX_BUSINESS_NAME_LENGTH = 80;
@@ -22,23 +23,32 @@ export async function createOrganizationAction(
     redirect("/login");
   }
 
-  const rawName = formData.get("businessName");
-  const rawType = formData.get("businessType");
-
-  const businessName = typeof rawName === "string" ? rawName.trim() : "";
-  const businessType = typeof rawType === "string" ? rawType.trim() : "";
+  const nameResult = normalizeTextInput(formData.get("businessName"), {
+    preserveNewlines: false,
+    maxRawScan: 300,
+  });
+  const businessName = nameResult.text;
+  const businessTypeResult = normalizeTextInput(formData.get("businessType"), {
+    preserveNewlines: false,
+    maxRawScan: 40,
+  });
+  const businessType = businessTypeResult.text;
 
   if (!businessName) {
     return { error: "Please enter your business name." };
   }
 
-  if (businessName.length > MAX_BUSINESS_NAME_LENGTH) {
+  if (nameResult.tooLarge || businessName.length > MAX_BUSINESS_NAME_LENGTH) {
     return {
       error: `Business name must be ${MAX_BUSINESS_NAME_LENGTH} characters or fewer.`,
     };
   }
 
-  if (!ALLOWED_BUSINESS_TYPES.has(businessType)) {
+  if (!/[\p{L}\p{N}]/u.test(businessName)) {
+    return { error: "Please enter a valid business name." };
+  }
+
+  if (businessTypeResult.tooLarge || !ALLOWED_BUSINESS_TYPES.has(businessType)) {
     return { error: "Please select a valid business type." };
   }
 

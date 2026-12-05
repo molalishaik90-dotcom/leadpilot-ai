@@ -63,6 +63,7 @@ export function AddLeadForm() {
 
       {visibleError && (
         <div
+          id="add-lead-error"
           role="alert"
           className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-400/35 bg-red-500/10 p-3 text-sm text-red-200"
         >
@@ -99,11 +100,11 @@ export function AddLeadForm() {
             htmlFor="lead-name"
             className="block text-sm font-medium text-slate-200"
           >
-            Name
+            Name <span aria-hidden="true" className="text-sky-300">*</span>
           </label>
           <div className="relative mt-1.5">
             <User
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300"
               aria-hidden="true"
             />
             <input
@@ -112,11 +113,13 @@ export function AddLeadForm() {
               type="text"
               required
               maxLength={MAX_LEAD_NAME_LENGTH}
+              aria-invalid={Boolean(visibleError)}
+              aria-describedby={visibleError ? "add-lead-error" : undefined}
               onChange={() => {
                 if (clientError) setClientError(null);
               }}
               placeholder="e.g. Aarav Mehta"
-              className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
+              className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-400 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
             />
           </div>
         </div>
@@ -126,25 +129,28 @@ export function AddLeadForm() {
             htmlFor="lead-phone"
             className="block text-sm font-medium text-slate-200"
           >
-            Phone
+            Phone <span aria-hidden="true" className="text-sky-300">*</span>
           </label>
           <div className="relative mt-1.5">
             <Phone
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300"
               aria-hidden="true"
             />
             <input
               id="lead-phone"
               name="phone"
               type="tel"
+              inputMode="tel"
               required
               minLength={MIN_LEAD_PHONE_LENGTH}
               maxLength={MAX_LEAD_PHONE_LENGTH}
+              aria-invalid={Boolean(visibleError)}
+              aria-describedby={visibleError ? "add-lead-error" : undefined}
               onChange={() => {
                 if (clientError) setClientError(null);
               }}
               placeholder="e.g. +91 98765 43210"
-              className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
+              className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-400 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
             />
           </div>
         </div>
@@ -154,11 +160,11 @@ export function AddLeadForm() {
             htmlFor="lead-source"
             className="block text-sm font-medium text-slate-200"
           >
-            Source
+            Source <span aria-hidden="true" className="text-sky-300">*</span>
           </label>
           <div className="relative mt-1.5">
             <Megaphone
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300"
               aria-hidden="true"
             />
             <select
@@ -179,7 +185,7 @@ export function AddLeadForm() {
               ))}
             </select>
             <ChevronDown
-              className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300"
               aria-hidden="true"
             />
           </div>
@@ -191,13 +197,13 @@ export function AddLeadForm() {
             className="block text-sm font-medium text-slate-200"
           >
             Notes{" "}
-            <span className="text-xs font-normal text-slate-400">
+            <span className="text-xs font-normal text-slate-300">
               (optional)
             </span>
           </label>
           <div className="relative mt-1.5">
             <FileText
-              className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400"
+              className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-300"
               aria-hidden="true"
             />
             <textarea
@@ -205,11 +211,13 @@ export function AddLeadForm() {
               name="notes"
               rows={3}
               maxLength={MAX_LEAD_NOTES_LENGTH}
+              aria-invalid={Boolean(visibleError)}
+              aria-describedby={visibleError ? "add-lead-error" : undefined}
               onChange={() => {
                 if (clientError) setClientError(null);
               }}
               placeholder="Interested in morning strength sessions..."
-              className="w-full resize-y rounded-xl border border-slate-700/80 bg-slate-950/75 py-2.5 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
+              className="w-full resize-y rounded-xl border border-slate-700/80 bg-slate-950/75 py-2.5 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-400 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
             />
           </div>
         </div>

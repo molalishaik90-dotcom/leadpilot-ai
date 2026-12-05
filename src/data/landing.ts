@@ -88,15 +88,15 @@ export const FEATURES: FeatureItem[] = [
     id: "ai-followup-generator",
     title: "AI Follow-up Generator",
     description:
-      "Generate personalized follow-up message drafts matched to each prospect's goal, membership query, or appointment request.",
+      "Prepare editable WhatsApp follow-up drafts matched to each prospect's goal, source, or stage—ready for your review before sending.",
     tag: "AI Assistant",
     icon: "sparkles",
   },
   {
-    id: "automated-followup-reminders",
-    title: "Automated Follow-up Reminders",
+    id: "scheduled-followup-reminders",
+    title: "Scheduled Follow-up Reminders",
     description:
-      "Never let warm enquiries go cold with timely reminder queues showing exactly who needs a follow-up today.",
+      "Stay organized with IST reminder queues grouped by Overdue, Due Today, and Upcoming so warm enquiries stay visible.",
     tag: "Scheduling",
     icon: "bellRing",
   },
@@ -104,16 +104,16 @@ export const FEATURES: FeatureItem[] = [
     id: "customer-conversion-analytics",
     title: "Customer Conversion Analytics",
     description:
-      "Monitor enquiry volume, follow-up progress, and lead-to-customer conversion trends in clear visual summaries.",
+      "Monitor enquiry volume, stage breakdowns, and lead-to-member conversion trends in clear visual summaries.",
     tag: "Insights",
     icon: "barChart",
   },
   {
-    id: "team-lead-management",
-    title: "Team Lead Management",
+    id: "organization-crm-workspace",
+    title: "Shared Studio CRM Workspace",
     description:
-      "Assign enquiries to front-desk coordinators, trainers, or staff members so every prospect has clear ownership.",
-    tag: "Collaboration",
+      "Keep walk-ins, social enquiries, pipeline stages, and follow-up notes organized inside your gym's multi-tenant workspace.",
+    tag: "CRM Workspace",
     icon: "users",
   },
   {
@@ -196,6 +196,16 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
       { label: "Start Free Trial", href: "/signup" },
       { label: "Sign In", href: "/login" },
       { label: "Workspace Overview", href: "#workspace-overview" },
+    ],
+  },
+  {
+    heading: "Legal",
+    links: [
+      { label: "Privacy Policy", href: "/privacy" },
+      { label: "Terms & Conditions", href: "/terms" },
+      { label: "Cookie Policy", href: "/cookies" },
+      { label: "Refund Policy", href: "/refund-policy" },
+      { label: "Data Deletion", href: "/data-deletion" },
     ],
   },
 ];

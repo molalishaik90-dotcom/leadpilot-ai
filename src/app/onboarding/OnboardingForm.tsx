@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState, type FormEvent } from "react";
 import { AlertCircle, ArrowRight, Building2, ChevronDown, Tag } from "lucide-react";
+import { ConsentPreferencesButton } from "@/components/consent/ConsentPreferencesButton";
 import { Badge } from "@/components/ui/Badge";
 import { ActionButton } from "@/components/ui/ButtonLink";
 import {
@@ -60,6 +62,7 @@ export function OnboardingForm() {
 
       {visibleError && (
         <div
+          id="onboarding-form-error"
           role="alert"
           className="mt-6 flex items-start gap-2.5 rounded-xl border border-red-400/35 bg-red-500/10 p-3.5 text-sm text-red-200"
         >
@@ -83,15 +86,21 @@ export function OnboardingForm() {
               htmlFor="business-name"
               className="block text-sm font-medium text-slate-200"
             >
-              Business name
+              Business name{" "}
+              <span aria-hidden="true" className="text-sky-300">
+                *
+              </span>
             </label>
-            <span className="font-mono text-xs text-slate-400">
+            <span
+              id="business-name-hint"
+              className="font-mono text-xs text-slate-300"
+            >
               {businessName.trim().length}/{MAX_BUSINESS_NAME_LENGTH}
             </span>
           </div>
           <div className="relative mt-1.5">
             <Building2
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300"
               aria-hidden="true"
             />
             <input
@@ -100,13 +109,19 @@ export function OnboardingForm() {
               type="text"
               required
               maxLength={MAX_BUSINESS_NAME_LENGTH}
+              aria-invalid={Boolean(visibleError)}
+              aria-describedby={
+                visibleError
+                  ? "business-name-hint onboarding-form-error"
+                  : "business-name-hint"
+              }
               value={businessName}
               onChange={(event) => {
                 setBusinessName(event.target.value);
                 if (clientError) setClientError(null);
               }}
               placeholder="e.g. IronPeak Fitness Studio"
-              className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
+              className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-400 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
             />
           </div>
         </div>
@@ -116,11 +131,14 @@ export function OnboardingForm() {
             htmlFor="business-type"
             className="block text-sm font-medium text-slate-200"
           >
-            Business type
+            Business type{" "}
+            <span aria-hidden="true" className="text-sky-300">
+              *
+            </span>
           </label>
           <div className="relative mt-1.5">
             <Tag
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300"
               aria-hidden="true"
             />
             <select
@@ -135,7 +153,7 @@ export function OnboardingForm() {
               </option>
             </select>
             <ChevronDown
-              className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300"
               aria-hidden="true"
             />
           </div>
@@ -153,6 +171,24 @@ export function OnboardingForm() {
           )}
         </ActionButton>
       </form>
+
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-300">
+        <Link
+          href="/privacy"
+          className="text-sky-300 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-200"
+        >
+          Privacy Policy
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link
+          href="/terms"
+          className="text-sky-300 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-200"
+        >
+          Terms &amp; Conditions
+        </Link>
+        <span aria-hidden="true">·</span>
+        <ConsentPreferencesButton className="text-xs" />
+      </div>
     </section>
   );
 }

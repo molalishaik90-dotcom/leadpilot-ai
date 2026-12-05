@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { AlertCircle, ArrowRight, CheckCircle2, Lock, Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { ConsentPreferencesButton } from "@/components/consent/ConsentPreferencesButton";
 import { Badge } from "@/components/ui/Badge";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { ActionButton } from "@/components/ui/ButtonLink";
@@ -16,6 +17,7 @@ export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -43,6 +45,13 @@ export default function SignupPage() {
       return;
     }
 
+    if (!acceptedLegal) {
+      setErrorMessage(
+        "Please tick the consent box to confirm you are 18+ and accept our Terms & Conditions and Privacy Policy."
+      );
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -65,11 +74,9 @@ export default function SignupPage() {
       );
       setPassword("");
       setConfirmPassword("");
-    } catch (err) {
+    } catch {
       setErrorMessage(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong while creating your account."
+        "Something went wrong while creating your account. Please try again."
       );
     } finally {
       setIsSubmitting(false);
@@ -102,6 +109,7 @@ export default function SignupPage() {
 
           {errorMessage && (
             <div
+              id="signup-form-error"
               role="alert"
               className="mt-6 flex items-start gap-2.5 rounded-xl border border-red-400/35 bg-red-500/10 p-3.5 text-sm text-red-200"
             >
@@ -147,23 +155,34 @@ export default function SignupPage() {
                   htmlFor="signup-email"
                   className="block text-sm font-medium text-slate-200"
                 >
-                  Email address
+                  Email address{" "}
+                  <span aria-hidden="true" className="text-sky-300">
+                    *
+                  </span>
                 </label>
                 <div className="relative mt-1.5">
                   <Mail
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300"
                     aria-hidden="true"
                   />
                   <input
                     id="signup-email"
                     name="email"
                     type="email"
+                    inputMode="email"
                     autoComplete="email"
                     required
+                    aria-invalid={Boolean(errorMessage)}
+                    aria-describedby={
+                      errorMessage ? "signup-form-error" : undefined
+                    }
                     value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      if (errorMessage) setErrorMessage(null);
+                    }}
                     placeholder="you@studio.com"
-                    className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
+                    className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-400 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
                   />
                 </div>
               </div>
@@ -173,11 +192,14 @@ export default function SignupPage() {
                   htmlFor="signup-password"
                   className="block text-sm font-medium text-slate-200"
                 >
-                  Password
+                  Password{" "}
+                  <span aria-hidden="true" className="text-sky-300">
+                    *
+                  </span>
                 </label>
                 <div className="relative mt-1.5">
                   <Lock
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300"
                     aria-hidden="true"
                   />
                   <input
@@ -187,12 +209,27 @@ export default function SignupPage() {
                     autoComplete="new-password"
                     minLength={MIN_PASSWORD_LENGTH}
                     required
+                    aria-invalid={Boolean(errorMessage)}
+                    aria-describedby={
+                      errorMessage
+                        ? "signup-password-hint signup-form-error"
+                        : "signup-password-hint"
+                    }
                     value={password}
-                    onChange={(event) => setPassword(event.target.value)}
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      if (errorMessage) setErrorMessage(null);
+                    }}
                     placeholder="Minimum 8 characters"
-                    className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
+                    className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-400 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
                   />
                 </div>
+                <p
+                  id="signup-password-hint"
+                  className="mt-1 text-xs text-slate-300"
+                >
+                  Use at least {MIN_PASSWORD_LENGTH} characters.
+                </p>
               </div>
 
               <div>
@@ -200,11 +237,14 @@ export default function SignupPage() {
                   htmlFor="signup-confirm-password"
                   className="block text-sm font-medium text-slate-200"
                 >
-                  Confirm password
+                  Confirm password{" "}
+                  <span aria-hidden="true" className="text-sky-300">
+                    *
+                  </span>
                 </label>
                 <div className="relative mt-1.5">
                   <Lock
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300"
                     aria-hidden="true"
                   />
                   <input
@@ -214,11 +254,76 @@ export default function SignupPage() {
                     autoComplete="new-password"
                     minLength={MIN_PASSWORD_LENGTH}
                     required
+                    aria-invalid={Boolean(errorMessage)}
+                    aria-describedby={
+                      errorMessage ? "signup-form-error" : undefined
+                    }
                     value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    onChange={(event) => {
+                      setConfirmPassword(event.target.value);
+                      if (errorMessage) setErrorMessage(null);
+                    }}
                     placeholder="Re-enter your password"
-                    className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
+                    className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-400 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
                   />
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-700/80 bg-slate-950/60 p-3.5">
+                <div className="flex items-start gap-3">
+                  <input
+                    id="signup-legal-consent"
+                    name="legalConsent"
+                    type="checkbox"
+                    checked={acceptedLegal}
+                    onChange={(event) => {
+                      setAcceptedLegal(event.target.checked);
+                      if (errorMessage) setErrorMessage(null);
+                    }}
+                    required
+                    aria-invalid={Boolean(errorMessage)}
+                    aria-describedby={
+                      errorMessage ? "signup-form-error" : undefined
+                    }
+                    className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-600 bg-slate-900 accent-blue-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+                  />
+                  <label
+                    htmlFor="signup-legal-consent"
+                    className="cursor-pointer text-xs leading-relaxed text-slate-200"
+                  >
+                    I confirm I am 18 years or older and agree to the{" "}
+                    <Link
+                      href="/terms"
+                      className="text-sky-300 underline decoration-sky-400/40 underline-offset-2 transition-colors hover:text-sky-200"
+                    >
+                      Terms &amp; Conditions
+                    </Link>
+                    ,{" "}
+                    <Link
+                      href="/privacy"
+                      className="text-sky-300 underline decoration-sky-400/40 underline-offset-2 transition-colors hover:text-sky-200"
+                    >
+                      Privacy Policy
+                    </Link>
+                    ,{" "}
+                    <Link
+                      href="/cookies"
+                      className="text-sky-300 underline decoration-sky-400/40 underline-offset-2 transition-colors hover:text-sky-200"
+                    >
+                      Cookie Policy
+                    </Link>
+                    , and{" "}
+                    <Link
+                      href="/refund-policy"
+                      className="text-sky-300 underline decoration-sky-400/40 underline-offset-2 transition-colors hover:text-sky-200"
+                    >
+                      Refund Policy
+                    </Link>
+                    .{" "}
+                    <span aria-hidden="true" className="text-sky-300">
+                      *
+                    </span>
+                  </label>
                 </div>
               </div>
 
@@ -236,7 +341,7 @@ export default function SignupPage() {
             </form>
           )}
 
-          <p className="mt-6 text-center text-sm text-slate-400">
+          <p className="mt-6 text-center text-sm text-slate-300">
             Already have an account?{" "}
             <Link
               href="/login"
@@ -245,6 +350,23 @@ export default function SignupPage() {
               Sign in
             </Link>
           </p>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-300">
+            <Link
+              href="/privacy"
+              className="text-sky-300 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-200"
+            >
+              Privacy Policy
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link
+              href="/terms"
+              className="text-sky-300 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-200"
+            >
+              Terms
+            </Link>
+            <span aria-hidden="true">·</span>
+            <ConsentPreferencesButton className="text-xs" />
+          </div>
         </section>
       </Container>
     </main>

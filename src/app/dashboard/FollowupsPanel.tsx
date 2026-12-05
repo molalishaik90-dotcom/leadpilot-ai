@@ -121,6 +121,7 @@ function EditFollowupPanel({ item, onClose }: EditFollowupPanelProps) {
 
       {visibleError && (
         <div
+          id={`edit-followup-error-${item.id}`}
           role="alert"
           className="flex items-start gap-2 rounded-lg border border-red-400/35 bg-red-500/10 p-2.5 text-xs text-red-200"
         >
@@ -136,13 +137,16 @@ function EditFollowupPanel({ item, onClose }: EditFollowupPanelProps) {
         <div>
           <label
             htmlFor={`edit-followup-due-${item.id}`}
-            className="block text-xs font-medium text-slate-300"
+            className="block text-xs font-medium text-slate-200"
           >
-            Due date &amp; time (IST)
+            Due date &amp; time (IST){" "}
+            <span aria-hidden="true" className="text-sky-300">
+              *
+            </span>
           </label>
           <div className="relative mt-1">
             <CalendarClock
-              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-300"
               aria-hidden="true"
             />
             <input
@@ -151,6 +155,10 @@ function EditFollowupPanel({ item, onClose }: EditFollowupPanelProps) {
               type="datetime-local"
               defaultValue={formatIstDateTimeLocal(item.due_at)}
               required
+              aria-invalid={Boolean(visibleError)}
+              aria-describedby={
+                visibleError ? `edit-followup-error-${item.id}` : undefined
+              }
               onChange={() => {
                 if (clientError) setClientError(null);
               }}
@@ -162,14 +170,14 @@ function EditFollowupPanel({ item, onClose }: EditFollowupPanelProps) {
         <div>
           <label
             htmlFor={`edit-followup-note-${item.id}`}
-            className="block text-xs font-medium text-slate-300"
+            className="block text-xs font-medium text-slate-200"
           >
             Note{" "}
-            <span className="font-normal text-slate-400">(optional)</span>
+            <span className="font-normal text-slate-300">(optional)</span>
           </label>
           <div className="relative mt-1">
             <FileText
-              className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400"
+              className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-300"
               aria-hidden="true"
             />
             <input
@@ -178,11 +186,15 @@ function EditFollowupPanel({ item, onClose }: EditFollowupPanelProps) {
               type="text"
               maxLength={MAX_FOLLOWUP_NOTE_LENGTH}
               defaultValue={item.note ?? ""}
+              aria-invalid={Boolean(visibleError)}
+              aria-describedby={
+                visibleError ? `edit-followup-error-${item.id}` : undefined
+              }
               onChange={() => {
                 if (clientError) setClientError(null);
               }}
               placeholder="Call to confirm trial slot..."
-              className="h-9 w-full rounded-lg border border-slate-700/80 bg-slate-900/90 pl-9 pr-3 text-xs text-slate-50 placeholder:text-slate-500 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
+              className="h-9 w-full rounded-lg border border-slate-700/80 bg-slate-900/90 pl-9 pr-3 text-xs text-slate-50 placeholder:text-slate-400 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
             />
           </div>
         </div>

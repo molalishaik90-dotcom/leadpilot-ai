@@ -1,3 +1,9 @@
+import {
+  normalizeTextInput,
+  sanitizeAiContextText,
+  stripControlChars,
+} from "@/lib/security/input";
+
 export const LEAD_SOURCES = [
   "walk_in",
   "phone",
@@ -52,7 +58,9 @@ export const MAX_SEARCH_QUERY_LENGTH = 50;
 export const MAX_FOLLOWUP_NOTE_LENGTH = 500;
 export const MAX_AI_INTERESTS_LENGTH = 160;
 export const MAX_AI_PREVIOUS_DRAFT_LENGTH = 600;
-export const PHONE_ALLOWED_REGEX = /^[0-9+\-()\s]{7,20}$/;
+export const MIN_LEAD_PHONE_DIGITS = 7;
+export const MAX_LEAD_PHONE_DIGITS = 15;
+export const PHONE_ALLOWED_REGEX = /^\+?[0-9()\-\s]{7,20}$/;
 
 export const AI_MESSAGE_TONES = ["warm", "concise", "trial_invite"] as const;
 
@@ -193,6 +201,7 @@ export interface GenerateFollowupDraftResult {
   errorCode?:
   | "NOT_CONFIGURED"
   | "QUOTA_EXCEEDED"
+  | "RATE_LIMITED"
   | "NOT_FOUND"
   | "VALIDATION_ERROR"
   | "API_ERROR";
@@ -391,14 +400,14 @@ export function isValidLeadStatus(value: unknown): value is LeadStatus {
   return typeof value === "string" && ALLOWED_STATUS_SET.has(value.trim());
 }
 
-/** Strips special PostgREST/LIKE filter characters and enforces max 50 chars. */
+/** Strips control/PostgREST/LIKE filter characters and enforces max 50 chars. */
 export function sanitizeSearchQuery(rawQuery: unknown): string {
   const firstValue = Array.isArray(rawQuery) ? rawQuery[0] : rawQuery;
   if (typeof firstValue !== "string") {
     return "";
   }
 
-  return firstValue
+  return stripControlChars(firstValue.slice(0, 200))
     .replace(/[%_,()*\\"]/g, "")
     .trim()
     .slice(0, MAX_SEARCH_QUERY_LENGTH)
@@ -409,50 +418,74 @@ export function sanitizeSearchQuery(rawQuery: unknown): string {
 export function validateLeadInput(
   formData: FormData
 ): { ok: true; data: ValidatedLeadInput } | { ok: false; error: string } {
-  const rawName = formData.get("name");
-  const rawPhone = formData.get("phone");
-  const rawSource = formData.get("source");
-  const rawNotes = formData.get("notes");
-
-  const name = typeof rawName === "string" ? rawName.trim() : "";
-  const phone = typeof rawPhone === "string" ? rawPhone.trim() : "";
-  const source = typeof rawSource === "string" ? rawSource.trim() : "";
-  const notes = typeof rawNotes === "string" ? rawNotes.trim() : "";
-
-  if (!name) {
-    return { ok: false, error: "Please enter the lead's name." };
-  }
-
-  if (name.length > MAX_LEAD_NAME_LENGTH) {
+  const nameResult = normalizeTextInput(formData.get("name"), {
+    preserveNewlines: false,
+    maxRawScan: 500,
+  });
+  if (nameResult.tooLarge || nameResult.text.length > MAX_LEAD_NAME_LENGTH) {
     return {
       ok: false,
       error: `Name must be ${MAX_LEAD_NAME_LENGTH} characters or fewer.`,
     };
   }
+  const name = nameResult.text;
+
+  if (!name) {
+    return { ok: false, error: "Please enter the lead's full name." };
+  }
+
+  if (!/[\p{L}\p{N}]/u.test(name)) {
+    return { ok: false, error: "Please enter a valid full name." };
+  }
+
+  const phoneResult = normalizeTextInput(formData.get("phone"), {
+    preserveNewlines: false,
+    maxRawScan: 100,
+  });
+  if (phoneResult.tooLarge) {
+    return {
+      ok: false,
+      error:
+        "Please enter a valid phone number (7-15 digits using only numbers, spaces, +, -, or parentheses).",
+    };
+  }
+  const phone = phoneResult.text;
+  const phoneDigits = phone.replace(/\D/g, "");
 
   if (
     phone.length < MIN_LEAD_PHONE_LENGTH ||
     phone.length > MAX_LEAD_PHONE_LENGTH ||
     !PHONE_ALLOWED_REGEX.test(phone) ||
-    !/\d/.test(phone)
+    phoneDigits.length < MIN_LEAD_PHONE_DIGITS ||
+    phoneDigits.length > MAX_LEAD_PHONE_DIGITS
   ) {
     return {
       ok: false,
       error:
-        "Phone must be 7-20 characters using only digits, spaces, +, -, or parentheses.",
+        "Please enter a valid phone number (7-15 digits using only numbers, spaces, +, -, or parentheses).",
     };
   }
 
-  if (!ALLOWED_SOURCE_SET.has(source)) {
+  const sourceResult = normalizeTextInput(formData.get("source"), {
+    preserveNewlines: false,
+    maxRawScan: 64,
+  });
+  const source = sourceResult.text;
+  if (sourceResult.tooLarge || !ALLOWED_SOURCE_SET.has(source)) {
     return { ok: false, error: "Please select a valid lead source." };
   }
 
-  if (notes.length > MAX_LEAD_NOTES_LENGTH) {
+  const notesResult = normalizeTextInput(formData.get("notes"), {
+    preserveNewlines: true,
+    maxRawScan: 2500,
+  });
+  if (notesResult.tooLarge || notesResult.text.length > MAX_LEAD_NOTES_LENGTH) {
     return {
       ok: false,
       error: `Notes must be ${MAX_LEAD_NOTES_LENGTH} characters or fewer.`,
     };
   }
+  const notes = notesResult.text;
 
   return {
     ok: true,
@@ -472,7 +505,6 @@ export function validateFollowupScheduleInput(
   | { ok: true; data: ValidatedFollowupScheduleInput }
   | { ok: false; error: string } {
   const rawDueAt = formData.get("dueAt");
-  const rawNote = formData.get("note");
 
   const dueAtUtc = parseIstDateTimeToUtcIso(rawDueAt);
   if (!dueAtUtc) {
@@ -482,13 +514,17 @@ export function validateFollowupScheduleInput(
     };
   }
 
-  const note = typeof rawNote === "string" ? rawNote.trim() : "";
-  if (note.length > MAX_FOLLOWUP_NOTE_LENGTH) {
+  const noteResult = normalizeTextInput(formData.get("note"), {
+    preserveNewlines: true,
+    maxRawScan: 2500,
+  });
+  if (noteResult.tooLarge || noteResult.text.length > MAX_FOLLOWUP_NOTE_LENGTH) {
     return {
       ok: false,
       error: `Reminder note must be ${MAX_FOLLOWUP_NOTE_LENGTH} characters or fewer.`,
     };
   }
+  const note = noteResult.text;
 
   return {
     ok: true,
@@ -547,30 +583,51 @@ export function validateAiFollowupRequest(rawInput: {
     return { ok: false, error: "Please select a valid message tone." };
   }
 
-  const interests =
-    typeof rawInput.interests === "string" ? rawInput.interests.trim() : "";
-  if (interests.length > MAX_AI_INTERESTS_LENGTH) {
+  const interestsResult = normalizeTextInput(rawInput.interests, {
+    preserveNewlines: false,
+    maxRawScan: 800,
+  });
+  if (
+    interestsResult.tooLarge ||
+    interestsResult.text.length > MAX_AI_INTERESTS_LENGTH
+  ) {
     return {
       ok: false,
       error: `Interests/focus must be ${MAX_AI_INTERESTS_LENGTH} characters or fewer.`,
     };
   }
 
-  const rawPreviousDraft =
+  const sanitizedInterests = sanitizeAiContextText(
+    interestsResult.text,
+    MAX_AI_INTERESTS_LENGTH
+  );
+
+  if (
+    typeof rawInput.previousDraft === "string" &&
+    rawInput.previousDraft.length > 4000
+  ) {
+    return {
+      ok: false,
+      error: "Previous draft text is too large. Please generate a fresh draft.",
+    };
+  }
+
+  const sanitizedPreviousDraft =
     typeof rawInput.previousDraft === "string"
-      ? rawInput.previousDraft.trim()
+      ? sanitizeAiContextText(
+          rawInput.previousDraft,
+          MAX_AI_PREVIOUS_DRAFT_LENGTH
+        )
       : "";
   const previousDraft =
-    rawPreviousDraft.length > 0
-      ? rawPreviousDraft.slice(0, MAX_AI_PREVIOUS_DRAFT_LENGTH)
-      : null;
+    sanitizedPreviousDraft.length > 0 ? sanitizedPreviousDraft : null;
 
   return {
     ok: true,
     data: {
       leadId,
       tone: rawTone as AiMessageTone,
-      interests: interests.length > 0 ? interests : null,
+      interests: sanitizedInterests.length > 0 ? sanitizedInterests : null,
       previousDraft,
     },
   };

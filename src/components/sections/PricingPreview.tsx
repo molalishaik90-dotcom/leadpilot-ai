@@ -95,9 +95,23 @@ export function PricingPreview() {
           ))}
         </div>
 
-        <p className="mx-auto mt-8 max-w-3xl text-center text-xs leading-relaxed text-slate-400">
-          Start free with up to 25 leads and 20 AI drafts. Upgrade anytime from
-          your dashboard.
+        <p className="mx-auto mt-8 max-w-3xl text-center text-xs leading-relaxed text-slate-300">
+          Start free with up to 25 leads and 20 AI drafts. Upgrade or cancel
+          anytime—see our{" "}
+          <Link
+            href="/refund-policy"
+            className="text-sky-300 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-200"
+          >
+            Refund &amp; Cancellation Policy
+          </Link>{" "}
+          and{" "}
+          <Link
+            href="/terms"
+            className="text-sky-300 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-200"
+          >
+            Terms &amp; Conditions
+          </Link>
+          .
         </p>
       </Container>
     </section>

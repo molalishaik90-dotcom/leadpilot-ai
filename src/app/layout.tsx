@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { ConsentManager } from "@/components/consent/ConsentManager";
 import "./globals.css";
 
 const inter = Inter({
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col selection:bg-sky-400/25 selection:text-sky-100">
         {children}
+        <ConsentManager />
       </body>
     </html>
   );

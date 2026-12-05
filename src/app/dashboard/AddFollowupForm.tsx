@@ -95,6 +95,7 @@ export function AddFollowupForm({
 
       {visibleError && (
         <div
+          id={`followup-error-${fixedLeadId ?? "panel"}`}
           role="alert"
           className="flex items-start gap-2 rounded-lg border border-red-400/35 bg-red-500/10 p-2.5 text-xs text-red-200"
         >
@@ -125,18 +126,18 @@ export function AddFollowupForm({
         <div>
           <label
             htmlFor="followup-lead"
-            className="block text-xs font-medium text-slate-300"
+            className="block text-xs font-medium text-slate-200"
           >
-            Lead
+            Lead <span aria-hidden="true" className="text-sky-300">*</span>
           </label>
           {leads.length === 0 ? (
-            <p className="mt-1 rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs text-slate-400">
+            <p className="mt-1 rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs text-slate-300">
               No leads in this view. Add a lead or clear search to pick one.
             </p>
           ) : (
             <div className="relative mt-1">
               <User
-                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-300"
                 aria-hidden="true"
               />
               <select
@@ -144,12 +145,18 @@ export function AddFollowupForm({
                 name="leadId"
                 defaultValue=""
                 required
+                aria-invalid={Boolean(visibleError)}
+                aria-describedby={
+                  visibleError
+                    ? `followup-error-${fixedLeadId ?? "panel"}`
+                    : undefined
+                }
                 onChange={() => {
                   if (clientError) setClientError(null);
                 }}
                 className="h-9 w-full cursor-pointer appearance-none rounded-lg border border-slate-700/80 bg-slate-900/90 pl-9 pr-8 text-xs text-slate-50 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
               >
-                <option value="" disabled className="bg-slate-950 text-slate-400">
+                <option value="" disabled className="bg-slate-950 text-slate-300">
                   Select a lead...
                 </option>
                 {leads.map((lead) => (
@@ -163,7 +170,7 @@ export function AddFollowupForm({
                 ))}
               </select>
               <ChevronDown
-                className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-300"
                 aria-hidden="true"
               />
             </div>
@@ -175,13 +182,16 @@ export function AddFollowupForm({
         <div>
           <label
             htmlFor={`followup-due-${fixedLeadId ?? "panel"}`}
-            className="block text-xs font-medium text-slate-300"
+            className="block text-xs font-medium text-slate-200"
           >
-            Due date &amp; time (IST)
+            Due date &amp; time (IST){" "}
+            <span aria-hidden="true" className="text-sky-300">
+              *
+            </span>
           </label>
           <div className="relative mt-1">
             <CalendarClock
-              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-300"
               aria-hidden="true"
             />
             <input
@@ -190,6 +200,12 @@ export function AddFollowupForm({
               type="datetime-local"
               defaultValue={defaultDueAt}
               required
+              aria-invalid={Boolean(visibleError)}
+              aria-describedby={
+                visibleError
+                  ? `followup-error-${fixedLeadId ?? "panel"}`
+                  : undefined
+              }
               onChange={() => {
                 if (clientError) setClientError(null);
               }}
@@ -201,14 +217,14 @@ export function AddFollowupForm({
         <div>
           <label
             htmlFor={`followup-note-${fixedLeadId ?? "panel"}`}
-            className="block text-xs font-medium text-slate-300"
+            className="block text-xs font-medium text-slate-200"
           >
             Note{" "}
-            <span className="font-normal text-slate-400">(optional)</span>
+            <span className="font-normal text-slate-300">(optional)</span>
           </label>
           <div className="relative mt-1">
             <FileText
-              className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400"
+              className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-300"
               aria-hidden="true"
             />
             <input
@@ -216,11 +232,17 @@ export function AddFollowupForm({
               name="note"
               type="text"
               maxLength={MAX_FOLLOWUP_NOTE_LENGTH}
+              aria-invalid={Boolean(visibleError)}
+              aria-describedby={
+                visibleError
+                  ? `followup-error-${fixedLeadId ?? "panel"}`
+                  : undefined
+              }
               onChange={() => {
                 if (clientError) setClientError(null);
               }}
               placeholder="Call to confirm trial slot..."
-              className="h-9 w-full rounded-lg border border-slate-700/80 bg-slate-900/90 pl-9 pr-3 text-xs text-slate-50 placeholder:text-slate-500 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
+              className="h-9 w-full rounded-lg border border-slate-700/80 bg-slate-900/90 pl-9 pr-3 text-xs text-slate-50 placeholder:text-slate-400 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30"
             />
           </div>
         </div>

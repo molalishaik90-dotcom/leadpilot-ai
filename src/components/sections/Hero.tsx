@@ -39,9 +39,9 @@ export function Hero() {
             </span>
           </h1>
 
-          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-            Manage your leads, generate personalized AI follow-ups, and never miss an
-            opportunity to convert a potential customer.
+          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-200 sm:text-lg">
+            Manage your leads, prepare editable AI WhatsApp follow-up drafts, and
+            track timely IST reminders from one organized workspace.
           </p>
 
           <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
@@ -89,7 +89,7 @@ export function Hero() {
               </div>
               <Badge variant="neutral" className="shrink-0">
                 <Sparkles className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-                Sample Gym Workspace
+                Illustrative Workspace Preview
               </Badge>
             </div>
 
@@ -99,7 +99,7 @@ export function Hero() {
                   key={metric.label}
                   className="rounded-xl border border-slate-800/90 bg-slate-950/60 p-4"
                 >
-                  <p className="text-xs font-medium text-slate-400">{metric.label}</p>
+                  <p className="text-xs font-medium text-slate-300">{metric.label}</p>
                   <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
                     <span className="font-display text-2xl font-bold text-slate-50">
                       {metric.value}
@@ -113,7 +113,7 @@ export function Hero() {
             </div>
 
             <div className="mt-5 overflow-hidden rounded-xl border border-slate-800/90 bg-slate-950/65">
-              <div className="hidden grid-cols-12 gap-4 border-b border-slate-800/80 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400 md:grid">
+              <div className="hidden grid-cols-12 gap-4 border-b border-slate-800/80 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-300 md:grid">
                 <div className="col-span-3">Lead &amp; Interest</div>
                 <div className="col-span-4">AI Follow-Up Draft</div>
                 <div className="col-span-2">Reminder</div>
@@ -129,9 +129,9 @@ export function Hero() {
                       <p className="text-sm font-semibold text-slate-100">
                         {lead.leadName}
                       </p>
-                      <p className="text-xs text-slate-400">{lead.interest}</p>
+                      <p className="text-xs text-slate-300">{lead.interest}</p>
                     </div>
-                    <div className="text-xs text-slate-300 md:col-span-4 md:text-sm">
+                    <div className="text-xs text-slate-200 md:col-span-4 md:text-sm">
                       {lead.aiDraftSummary}
                     </div>
                     <div className="font-mono text-xs text-sky-300 md:col-span-2">
@@ -152,9 +152,9 @@ export function Hero() {
               </div>
             </div>
 
-            <p className="mt-4 text-center text-xs text-slate-400">
-              Manage walk-ins, Instagram enquiries, AI WhatsApp follow-up drafts,
-              and IST reminder queues from one workspace.
+            <p className="mt-4 text-center text-xs text-slate-300">
+              Illustrative sample workspace data — your live dashboard reflects real
+              walk-ins, social enquiries, and IST reminder queues for your studio.
             </p>
           </div>
         </div>

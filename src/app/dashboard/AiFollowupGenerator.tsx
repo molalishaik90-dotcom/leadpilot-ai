@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -15,9 +16,9 @@ import {
   User,
   X,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { ActionButton } from "@/components/ui/ButtonLink";
 import { Badge } from "@/components/ui/Badge";
-import { generateFollowupDraftAction } from "./actions";
 import {
   AI_MESSAGE_TONE_OPTIONS,
   LEAD_SOURCE_OPTIONS,
@@ -47,6 +48,7 @@ interface DraftRecord {
 interface AiFollowupGeneratorProps {
   leads?: LeadRow[];
   fixedLead?: LeadRow;
+  gymName?: string | null;
   initialUsage?: AiUsageSummary;
   onClose?: () => void;
 }
@@ -68,9 +70,11 @@ function formatUsageBadge(usage?: AiUsageSummary): string {
 export function AiFollowupGenerator({
   leads = [],
   fixedLead,
+  gymName,
   initialUsage,
   onClose,
 }: AiFollowupGeneratorProps) {
+  const router = useRouter();
   const [selectedLeadId, setSelectedLeadId] = useState<string>(
     fixedLead?.id ?? leads[0]?.id ?? ""
   );
@@ -83,14 +87,19 @@ export function AiFollowupGenerator({
   const [generationMode, setGenerationMode] = useState<
     "generate" | "regenerate" | null
   >(null);
-  const [isPending, startTransition] = useTransition();
+  const [isGenerating, setIsGenerating] = useState(false);
+  const isPending = isGenerating;
   const copyTimerRef = useRef<number | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const lastRequestFinishedAtRef = useRef<number>(0);
+  const inFlightRef = useRef<boolean>(false);
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
+      abortControllerRef.current?.abort();
     };
   }, []);
 
@@ -128,8 +137,20 @@ export function AiFollowupGenerator({
   }
 
   function runGeneration(mode: "generate" | "regenerate") {
+    if (inFlightRef.current || isPending) {
+      return;
+    }
+
     if (!selectedLead) {
       setErrorMessage("Please select a lead first.");
+      return;
+    }
+
+    const msSinceLastRun = Date.now() - lastRequestFinishedAtRef.current;
+    if (lastRequestFinishedAtRef.current > 0 && msSinceLastRun < 2_500) {
+      setErrorMessage(
+        "Please wait a couple of seconds before generating another draft."
+      );
       return;
     }
 
@@ -152,34 +173,114 @@ export function AiFollowupGenerator({
     clearCopyFeedback();
     setGenerationMode(mode);
 
-    startTransition(async () => {
-      const result = await generateFollowupDraftAction({
-        leadId: validation.data.leadId,
-        tone: validation.data.tone,
-        interests: validation.data.interests ?? undefined,
-        previousDraft: validation.data.previousDraft ?? undefined,
-      });
+    const combinedGoalOrNotes = [
+      selectedLead.notes?.trim() ?? "",
+      validation.data.interests?.trim() ?? "",
+    ]
+      .filter(Boolean)
+      .join(" · ")
+      .slice(0, 680);
 
-      setGenerationMode(null);
+    const controller = new AbortController();
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = controller;
+    inFlightRef.current = true;
+    setIsGenerating(true);
 
-      if (result.usage) {
-        setUsage(result.usage);
-      }
+    void (async () => {
+      try {
+        const supabase = createClient();
+        const {
+          data: { session },
+          error: sessionError,
+        } = await supabase.auth.getSession();
 
-      if (!result.ok || !result.draft) {
-        setErrorMessage(
-          result.error ??
+        if (sessionError || !session?.access_token) {
+          if (!controller.signal.aborted) {
+            setErrorMessage(
+              "Your sign-in session expired. Please refresh or sign in again."
+            );
+          }
+          return;
+        }
+
+        const response = await fetch("/api/generate-draft", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            leadId: validation.data.leadId,
+            leadName: selectedLead.name?.trim() || "Guest",
+            gymName: gymName?.trim() || "Our Gym",
+            goalOrNotes: combinedGoalOrNotes || undefined,
+            tone: validation.data.tone,
+            leadSource: selectedLead.source,
+            leadStatus: selectedLead.status,
+            previousDraft: validation.data.previousDraft ?? undefined,
+          }),
+        });
+
+        let payload: {
+          draft?: string;
+          error?: string;
+          usage?: AiUsageSummary;
+          hasMinimalContext?: boolean;
+        } | null = null;
+        try {
+          payload = (await response.json()) as {
+            draft?: string;
+            error?: string;
+            usage?: AiUsageSummary;
+            hasMinimalContext?: boolean;
+          };
+        } catch {
+          payload = null;
+        }
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        if (payload?.usage) {
+          setUsage(payload.usage);
+        }
+
+        if (!response.ok || !payload?.draft) {
+          setErrorMessage(
+            payload?.error ||
+              "Unable to generate a follow-up draft right now. Please try again."
+          );
+          return;
+        }
+
+        setDraftRecord({
+          leadId: selectedLead.id,
+          text: payload.draft,
+          hasMinimalContext: Boolean(payload.hasMinimalContext),
+        });
+        router.refresh();
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        if (!controller.signal.aborted) {
+          setErrorMessage(
             "Unable to generate a follow-up draft right now. Please try again."
-        );
-        return;
+          );
+        }
+      } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
+        inFlightRef.current = false;
+        lastRequestFinishedAtRef.current = Date.now();
+        setIsGenerating(false);
+        setGenerationMode(null);
       }
-
-      setDraftRecord({
-        leadId: selectedLead.id,
-        text: result.draft,
-        hasMinimalContext: Boolean(result.hasMinimalContext),
-      });
-    });
+    })();
   }
 
   async function handleCopyDraft() {
@@ -255,6 +356,7 @@ export function AiFollowupGenerator({
 
       {errorMessage && (
         <div
+          id={`ai-error-${selectedLead?.id ?? "none"}-${isInlineMode ? "inline" : "card"}`}
           role="alert"
           className="flex items-start justify-between gap-2.5 rounded-xl border border-red-400/35 bg-red-500/10 p-3 text-xs text-red-200"
         >
@@ -394,7 +496,7 @@ export function AiFollowupGenerator({
               </label>
               <div className="relative mt-1">
                 <FileText
-                  className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400"
+                  className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-300"
                   aria-hidden="true"
                 />
                 <input
@@ -403,12 +505,18 @@ export function AiFollowupGenerator({
                   value={interests}
                   maxLength={MAX_AI_INTERESTS_LENGTH}
                   disabled={isPending}
+                  aria-invalid={Boolean(errorMessage)}
+                  aria-describedby={
+                    errorMessage
+                      ? `ai-error-${selectedLead.id}-${isInlineMode ? "inline" : "card"}`
+                      : undefined
+                  }
                   onChange={(event) => {
                     setInterests(event.target.value);
                     if (errorMessage) setErrorMessage(null);
                   }}
                   placeholder="e.g. fat loss, morning batch, trial..."
-                  className="h-9 w-full rounded-lg border border-slate-700/80 bg-slate-900/90 pl-9 pr-3 text-xs text-slate-50 placeholder:text-slate-500 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30 disabled:opacity-60"
+                  className="h-9 w-full rounded-lg border border-slate-700/80 bg-slate-900/90 pl-9 pr-3 text-xs text-slate-50 placeholder:text-slate-400 focus:border-sky-400 focus:outline-2 focus:outline-sky-400/30 disabled:opacity-60"
                 />
               </div>
             </div>

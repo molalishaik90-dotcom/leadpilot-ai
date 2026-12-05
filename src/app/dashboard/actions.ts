@@ -5,10 +5,21 @@ import { redirect } from "next/navigation";
 import { generateWhatsAppFollowupDraft } from "@/lib/ai/followup-generator";
 import {
   checkAiGenerationQuota,
+  checkRecentAiBurstInDb,
   getOrganizationPlanConfig,
   recordAiGenerationUsage,
   toSafeUsageSummary,
 } from "@/lib/ai/usage";
+import {
+  MAX_AI_GYM_NAME_LENGTH,
+  MAX_AI_INTERESTS_LEN,
+  MAX_AI_LEAD_NAME_LENGTH,
+  MAX_AI_LEAD_NOTES_LENGTH,
+  MAX_AI_META_LENGTH,
+  MAX_AI_PREV_DRAFT_LEN,
+  sanitizeAiContextText,
+} from "@/lib/security/input";
+import { checkAiBurstRateLimit } from "@/lib/security/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import {
   isValidLeadStatus,
@@ -28,11 +39,11 @@ import {
 
 type AuthWorkspaceContext =
   | {
-      ok: true;
-      supabase: Awaited<ReturnType<typeof createClient>>;
-      userId: string;
-      orgId: string;
-    }
+    ok: true;
+    supabase: Awaited<ReturnType<typeof createClient>>;
+    userId: string;
+    orgId: string;
+  }
   | { ok: false; error: string };
 
 async function requireUserAndOrg(): Promise<AuthWorkspaceContext> {
@@ -570,6 +581,17 @@ export async function generateFollowupDraftAction(rawInput: {
     return { ok: false, error: auth.error, errorCode: "API_ERROR" };
   }
 
+  const burstCheck = checkAiBurstRateLimit(auth.userId, auth.orgId);
+  if (!burstCheck.allowed) {
+    return {
+      ok: false,
+      error:
+        burstCheck.message ??
+        "Too many draft requests in a short period. Please wait a moment and try again.",
+      errorCode: "RATE_LIMITED",
+    };
+  }
+
   const validation = validateAiFollowupRequest(rawInput);
   if (!validation.ok) {
     return {
@@ -579,104 +601,150 @@ export async function generateFollowupDraftAction(rawInput: {
     };
   }
 
-  const quota = await checkAiGenerationQuota(auth.supabase, auth.orgId);
-  const usageSummary = toSafeUsageSummary(quota);
-  if (!quota.allowed) {
+  try {
+    const [quota, dbBurst] = await Promise.all([
+      checkAiGenerationQuota(auth.supabase, auth.orgId),
+      checkRecentAiBurstInDb(auth.supabase, auth.orgId, auth.userId),
+    ]);
+    const usageSummary = toSafeUsageSummary(quota);
+
+    if (!dbBurst.allowed) {
+      return {
+        ok: false,
+        error:
+          dbBurst.message ??
+          "You have generated several drafts in a short period. Please wait a moment and try again.",
+        errorCode: "RATE_LIMITED",
+        usage: usageSummary,
+      };
+    }
+
+    if (!quota.allowed) {
+      return {
+        ok: false,
+        error:
+          quota.reasonIfBlocked ??
+          "Your workspace has reached its AI message allowance for this period.",
+        errorCode: "QUOTA_EXCEEDED",
+        usage: usageSummary,
+      };
+    }
+
+    const [leadResult, orgResult] = await Promise.all([
+      auth.supabase
+        .from("leads")
+        .select("id, name, source, status, notes")
+        .eq("id", validation.data.leadId)
+        .eq("organization_id", auth.orgId)
+        .limit(1)
+        .maybeSingle(),
+      auth.supabase
+        .from("organizations")
+        .select("name")
+        .eq("id", auth.orgId)
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    if (leadResult.error) {
+      return {
+        ok: false,
+        error: "Unable to load lead details right now. Please try again.",
+        errorCode: "API_ERROR",
+        usage: usageSummary,
+      };
+    }
+
+    if (!leadResult.data) {
+      return {
+        ok: false,
+        error: "Selected lead was not found in your workspace.",
+        errorCode: "NOT_FOUND",
+        usage: usageSummary,
+      };
+    }
+
+    const lead = leadResult.data;
+    const sanitizedNotes = sanitizeAiContextText(
+      typeof lead.notes === "string" ? lead.notes : null,
+      MAX_AI_LEAD_NOTES_LENGTH
+    );
+    const trimmedNotes = sanitizedNotes.length > 0 ? sanitizedNotes : null;
+    const sanitizedInterests = sanitizeAiContextText(
+      validation.data.interests,
+      MAX_AI_INTERESTS_LEN
+    );
+    const sanitizedPreviousDraft = sanitizeAiContextText(
+      validation.data.previousDraft,
+      MAX_AI_PREV_DRAFT_LEN
+    );
+    const hasMinimalContext = !trimmedNotes && !sanitizedInterests;
+
+    const generation = await generateWhatsAppFollowupDraft({
+      gymName:
+        sanitizeAiContextText(orgResult.data?.name ?? null, MAX_AI_GYM_NAME_LENGTH) ||
+        null,
+      leadName: sanitizeAiContextText(
+        typeof lead.name === "string" ? lead.name : "",
+        MAX_AI_LEAD_NAME_LENGTH
+      ),
+      leadSource:
+        sanitizeAiContextText(
+          typeof lead.source === "string" ? lead.source : "other",
+          MAX_AI_META_LENGTH
+        ) || "other",
+      leadStatus:
+        sanitizeAiContextText(
+          typeof lead.status === "string" ? lead.status : "new",
+          MAX_AI_META_LENGTH
+        ) || "new",
+      leadNotes: trimmedNotes,
+      interests: sanitizedInterests.length > 0 ? sanitizedInterests : null,
+      tone: validation.data.tone,
+      previousDraft:
+        sanitizedPreviousDraft.length > 0 ? sanitizedPreviousDraft : null,
+    });
+
+    if (!generation.ok) {
+      return {
+        ok: false,
+        error: generation.error,
+        errorCode: generation.code,
+        usage: usageSummary,
+        hasMinimalContext,
+      };
+    }
+
+    const usageRecorded = await recordAiGenerationUsage(auth.supabase, {
+      organizationId: auth.orgId,
+      userId: auth.userId,
+      leadId: lead.id,
+      feature: "followup_message",
+      model: generation.model,
+      promptTokens: generation.promptTokens,
+      outputTokens: generation.outputTokens,
+      totalTokens: generation.totalTokens,
+    });
+
+    const latestUsage = usageRecorded
+      ? toSafeUsageSummary(await checkAiGenerationQuota(auth.supabase, auth.orgId))
+      : usageSummary;
+
+    if (usageRecorded) {
+      revalidatePath("/dashboard");
+    }
+
     return {
-      ok: false,
-      error:
-        quota.reasonIfBlocked ??
-        "Your workspace has reached its AI message allowance for this period.",
-      errorCode: "QUOTA_EXCEEDED",
-      usage: usageSummary,
-    };
-  }
-
-  const [leadResult, orgResult] = await Promise.all([
-    auth.supabase
-      .from("leads")
-      .select("id, name, source, status, notes")
-      .eq("id", validation.data.leadId)
-      .eq("organization_id", auth.orgId)
-      .limit(1)
-      .maybeSingle(),
-    auth.supabase
-      .from("organizations")
-      .select("name")
-      .eq("id", auth.orgId)
-      .limit(1)
-      .maybeSingle(),
-  ]);
-
-  if (leadResult.error) {
-    return {
-      ok: false,
-      error: "Unable to load lead details right now. Please try again.",
-      errorCode: "API_ERROR",
-      usage: usageSummary,
-    };
-  }
-
-  if (!leadResult.data) {
-    return {
-      ok: false,
-      error: "Selected lead was not found in your workspace.",
-      errorCode: "NOT_FOUND",
-      usage: usageSummary,
-    };
-  }
-
-  const lead = leadResult.data;
-  const trimmedNotes =
-    typeof lead.notes === "string" && lead.notes.trim().length > 0
-      ? lead.notes.trim()
-      : null;
-  const hasMinimalContext = !trimmedNotes && !validation.data.interests;
-
-  const generation = await generateWhatsAppFollowupDraft({
-    gymName: orgResult.data?.name ?? null,
-    leadName: typeof lead.name === "string" ? lead.name : "",
-    leadSource: typeof lead.source === "string" ? lead.source : "other",
-    leadStatus: typeof lead.status === "string" ? lead.status : "new",
-    leadNotes: trimmedNotes,
-    interests: validation.data.interests,
-    tone: validation.data.tone,
-    previousDraft: validation.data.previousDraft,
-  });
-
-  if (!generation.ok) {
-    return {
-      ok: false,
-      error: generation.error,
-      errorCode: generation.code,
-      usage: usageSummary,
+      ok: true,
+      draft: generation.message,
+      usage: latestUsage,
       hasMinimalContext,
     };
+  } catch {
+    return {
+      ok: false,
+      error: "Unable to generate a follow-up draft right now. Please try again.",
+      errorCode: "API_ERROR",
+    };
   }
-
-  const usageRecorded = await recordAiGenerationUsage(auth.supabase, {
-    organizationId: auth.orgId,
-    userId: auth.userId,
-    leadId: lead.id,
-    feature: "followup_message",
-    model: generation.model,
-    promptTokens: generation.promptTokens,
-    outputTokens: generation.outputTokens,
-    totalTokens: generation.totalTokens,
-  });
-
-  const latestUsage = usageRecorded
-    ? toSafeUsageSummary(await checkAiGenerationQuota(auth.supabase, auth.orgId))
-    : usageSummary;
-
-  if (usageRecorded) {
-    revalidatePath("/dashboard");
-  }
-
-  return {
-    ok: true,
-    draft: generation.message,
-    usage: latestUsage,
-    hasMinimalContext,
-  };
 }

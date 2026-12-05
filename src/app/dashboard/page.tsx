@@ -1,7 +1,11 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { LogOut, ShieldCheck, User } from "lucide-react";
+import { LogOut, Settings, ShieldCheck, User } from "lucide-react";
+import { ConsentPreferencesButton } from "@/components/consent/ConsentPreferencesButton";
+import { CurrentYear } from "@/components/layout/CurrentYear";
+import { LEGAL_BRAND_NAME } from "@/lib/legal";
 import { createClient } from "@/lib/supabase/server";
 import {
   checkAiGenerationQuota,
@@ -22,6 +26,7 @@ import {
   type AnalyticsFollowupRecord,
   type AnalyticsLeadRecord,
 } from "./analytics";
+import { DataPrivacyPanel } from "./DataPrivacyPanel";
 import { FollowupsPanel } from "./FollowupsPanel";
 import { LeadCaptureLinkPanel } from "./LeadCaptureLinkPanel";
 import { LeadsList } from "./LeadsList";
@@ -208,7 +213,7 @@ async function AuthenticatedDashboard({
               <span>{data.user.email}</span>
               {businessName && (
                 <>
-                  <span aria-hidden="true" className="text-slate-600">
+                  <span aria-hidden="true" className="text-slate-400">
                     ·
                   </span>
                   <span className="font-medium text-sky-300">{businessName}</span>
@@ -217,12 +222,21 @@ async function AuthenticatedDashboard({
             </p>
           </div>
 
-          <form action={signOutAction}>
-            <ActionButton type="submit" variant="secondary">
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              Log out
-            </ActionButton>
-          </form>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/dashboard/settings"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/70 px-4 py-2 text-sm font-semibold text-slate-100 transition-colors hover:border-sky-400/50 hover:bg-slate-800/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+            >
+              <Settings className="h-4 w-4 text-sky-300" aria-hidden="true" />
+              Settings &amp; Privacy
+            </Link>
+            <form action={signOutAction}>
+              <ActionButton type="submit" variant="secondary">
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Log out
+              </ActionButton>
+            </form>
+          </div>
         </div>
       </section>
 
@@ -244,11 +258,16 @@ async function AuthenticatedDashboard({
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-5">
           <AddLeadForm />
-          <AiFollowupGenerator leads={leads} initialUsage={initialAiUsage} />
+          <AiFollowupGenerator
+            leads={leads}
+            gymName={businessName}
+            initialUsage={initialAiUsage}
+          />
         </div>
         <div className="lg:col-span-7">
           <LeadsList
             leads={leads}
+            gymName={businessName}
             hasError={Boolean(leadsResult.error)}
             searchQuery={searchQuery}
             defaultDueAt={defaultDueAt}
@@ -273,6 +292,12 @@ async function AuthenticatedDashboard({
         aiDraftsUsed={aiQuota.usedThisPeriod}
         hasError={Boolean(analyticsLeadsResult.error)}
       />
+
+      <DataPrivacyPanel
+        userEmail={data.user.email ?? ""}
+        organizationId={membership.organization_id}
+        businessName={businessName}
+      />
     </div>
   );
 }
@@ -282,9 +307,18 @@ export default function DashboardPage(props: PageProps<"/dashboard">) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="glass-navbar sticky top-0 z-50">
-        <Container className="flex h-18 items-center justify-between">
+        <Container className="flex h-18 items-center justify-between gap-4">
           <BrandLogo />
-          <Badge variant="neutral">Dashboard Preview</Badge>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/dashboard/settings"
+              className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-sm"
+            >
+              <Settings className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+              Settings
+            </Link>
+            <Badge variant="accent">Workspace Dashboard</Badge>
+          </div>
         </Container>
       </header>
 
@@ -305,6 +339,32 @@ export default function DashboardPage(props: PageProps<"/dashboard">) {
           </Suspense>
         </Container>
       </main>
+
+      <footer className="border-t border-slate-800/80 bg-[#040711]/90 py-5">
+        <Container className="flex max-w-6xl flex-col items-start justify-between gap-3 text-xs text-slate-300 sm:flex-row sm:items-center">
+          <p>
+            © <CurrentYear /> {LEGAL_BRAND_NAME}. All rights reserved.
+          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link href="/privacy" className="transition-colors hover:text-sky-300">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="transition-colors hover:text-sky-300">
+              Terms &amp; Conditions
+            </Link>
+            <Link href="/cookies" className="transition-colors hover:text-sky-300">
+              Cookie Policy
+            </Link>
+            <Link href="/refund-policy" className="transition-colors hover:text-sky-300">
+              Refund Policy
+            </Link>
+            <Link href="/data-deletion" className="transition-colors hover:text-sky-300">
+              Data Deletion
+            </Link>
+            <ConsentPreferencesButton className="text-xs" />
+          </div>
+        </Container>
+      </footer>
     </div>
   );
 }

@@ -94,7 +94,7 @@ export function AnalyticsKpiStrip({
             className="glass-panel rounded-2xl p-4 sm:p-5"
           >
             <div className="flex items-start justify-between gap-3">
-              <p className="text-xs font-medium text-slate-400">{card.label}</p>
+              <p className="text-xs font-medium text-slate-300">{card.label}</p>
               <span
                 className={cn(
                   "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border",
@@ -110,7 +110,7 @@ export function AnalyticsKpiStrip({
             <p
               className={cn(
                 "mt-1 text-xs",
-                card.highlightSubtext ? "text-amber-300" : "text-slate-400"
+                card.highlightSubtext ? "text-amber-300" : "text-slate-300"
               )}
             >
               {card.subtext}
@@ -225,9 +225,9 @@ export function AnalyticsBreakdownPanel({
                         />
                         {stage.label}
                       </span>
-                      <span className="font-mono text-slate-300">
+                      <span className="font-mono text-slate-200">
                         {stage.count}{" "}
-                        <span className="text-slate-500">
+                        <span className="text-slate-400">
                           ({formatAnalyticsPercent(share)})
                         </span>
                       </span>
@@ -284,10 +284,10 @@ export function AnalyticsBreakdownPanel({
                         <span className="font-medium text-slate-200">
                           {source.label}
                         </span>
-                        <span className="font-mono text-slate-300">
+                        <span className="font-mono text-slate-200">
                           {source.count}{" "}
                           {source.count === 1 ? "lead" : "leads"}
-                          <span className="text-slate-500"> · </span>
+                          <span className="text-slate-400"> · </span>
                           <span className="text-emerald-300">
                             {source.joinedCount} joined
                           </span>

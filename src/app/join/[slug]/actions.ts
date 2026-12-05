@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { stripControlChars } from "@/lib/security/input";
+import { checkPublicLeadBurstLimit } from "@/lib/security/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { validateLeadInput } from "@/app/dashboard/types";
 
@@ -38,8 +40,21 @@ export async function submitPublicLeadAction(
   _prevState: PublicLeadActionState,
   formData: FormData
 ): Promise<PublicLeadActionState> {
+  // Silently ignore bot submissions that populate hidden honeypot inputs.
+  const rawFax = formData.get("company_fax");
+  const rawWebsite = formData.get("website_url");
+  if (
+    (typeof rawFax === "string" && rawFax.trim().length > 0) ||
+    (typeof rawWebsite === "string" && rawWebsite.trim().length > 0)
+  ) {
+    return { error: null, success: true };
+  }
+
   const rawSlug = formData.get("slug");
-  const slug = typeof rawSlug === "string" ? rawSlug.trim() : "";
+  const slug =
+    typeof rawSlug === "string" && rawSlug.length <= 256
+      ? stripControlChars(rawSlug)
+      : "";
 
   if (
     !slug ||
@@ -56,6 +71,25 @@ export async function submitPublicLeadAction(
   if (!validation.ok) {
     return {
       error: validation.error,
+      success: false,
+    };
+  }
+
+  if (formData.get("dpdpConsent") !== "accepted") {
+    return {
+      error:
+        "Please tick the consent checkbox so the gym can contact you about your trial enquiry.",
+      success: false,
+    };
+  }
+
+  const phoneDigits = validation.data.phone.replace(/\D/g, "");
+  const burstCheck = checkPublicLeadBurstLimit(slug, phoneDigits);
+  if (!burstCheck.allowed) {
+    return {
+      error:
+        burstCheck.message ??
+        "Too many enquiries were sent quickly. Please wait a moment and try again.",
       success: false,
     };
   }

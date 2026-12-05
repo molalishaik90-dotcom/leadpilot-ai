@@ -1,8 +1,8 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AiUsageSummary } from "@/app/dashboard/types";
 import { getPlanConfig, type PlanConfig } from "@/lib/plans";
-import type { createClient } from "@/lib/supabase/server";
 
-export type ServerSupabaseClient = Awaited<ReturnType<typeof createClient>>;
+export type ServerSupabaseClient = SupabaseClient;
 
 export type AiUsageFeature = "followup_message";
 
@@ -269,6 +269,57 @@ export async function recordAiGenerationUsage(
   usage: AiGenerationAuditContext
 ): Promise<boolean> {
   return PLAN_USAGE_STORE.recordUsage({ supabase, usage });
+}
+
+/** Projected database burst check result across serverless instances. */
+export interface DbAiBurstStatus {
+  allowed: boolean;
+  message?: string;
+}
+
+const DB_AI_BURST_WINDOW_MS = 60_000;
+const DB_AI_BURST_MAX_REQUESTS = 6;
+
+/**
+ * Checks recent AI generations in ai_usage_logs over the past 60 seconds as a
+ * durable cross-instance burst guard. Fails open cleanly if the log table is unavailable.
+ */
+export async function checkRecentAiBurstInDb(
+  supabase: ServerSupabaseClient,
+  organizationId: string,
+  userId: string
+): Promise<DbAiBurstStatus> {
+  if (!supabase || !organizationId || !userId) {
+    return { allowed: true };
+  }
+
+  try {
+    const windowStartIso = new Date(
+      Date.now() - DB_AI_BURST_WINDOW_MS
+    ).toISOString();
+    const { count, error } = await supabase
+      .from("ai_usage_logs")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", organizationId)
+      .eq("user_id", userId)
+      .gte("created_at", windowStartIso);
+
+    if (error || typeof count !== "number") {
+      return { allowed: true };
+    }
+
+    if (count >= DB_AI_BURST_MAX_REQUESTS) {
+      return {
+        allowed: false,
+        message:
+          "You have generated several drafts in the last minute. Please wait a brief moment and try again.",
+      };
+    }
+
+    return { allowed: true };
+  } catch {
+    return { allowed: true };
+  }
 }
 
 /** Projects internal quota details into a safe client-facing summary DTO. */
