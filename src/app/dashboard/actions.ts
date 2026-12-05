@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { generateWhatsAppFollowupDraft } from "@/lib/ai/followup-generator";
+import {
+  AI_SERVICE_BUSY_MESSAGE,
+  generateWhatsAppFollowupDraft,
+} from "@/lib/ai/followup-generator";
 import {
   checkAiGenerationQuota,
   checkRecentAiBurstInDb,
@@ -743,7 +746,7 @@ export async function generateFollowupDraftAction(rawInput: {
   } catch {
     return {
       ok: false,
-      error: "Unable to generate a follow-up draft right now. Please try again.",
+      error: AI_SERVICE_BUSY_MESSAGE,
       errorCode: "API_ERROR",
     };
   }

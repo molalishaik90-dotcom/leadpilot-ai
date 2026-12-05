@@ -120,16 +120,16 @@ export default function DashboardSettingsPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="glass-navbar sticky top-0 z-50">
-        <Container className="flex h-18 items-center justify-between gap-4">
+        <Container className="flex h-18 items-center justify-between gap-2 sm:gap-4">
           <BrandLogo />
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <Link
               href="/dashboard"
-              className="rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-sm"
+              className="hidden items-center whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:inline-flex sm:px-3 sm:py-2 sm:text-sm"
             >
               Dashboard
             </Link>
-            <Badge variant="emerald">
+            <Badge variant="emerald" className="shrink-0 whitespace-nowrap">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Settings
             </Badge>

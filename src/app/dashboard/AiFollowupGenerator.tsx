@@ -31,6 +31,10 @@ import {
   type LeadRow,
 } from "./types";
 
+const CLIENT_FETCH_TIMEOUT_MS = 20_000;
+const BUSY_ERROR_FALLBACK =
+  "AI draft service is busy right now—please try again in a few seconds.";
+
 const SOURCE_LABEL_MAP: Record<string, string> = Object.fromEntries(
   LEAD_SOURCE_OPTIONS.map((option) => [option.value, option.label])
 );
@@ -93,9 +97,12 @@ export function AiFollowupGenerator({
   const abortControllerRef = useRef<AbortController | null>(null);
   const lastRequestFinishedAtRef = useRef<number>(0);
   const inFlightRef = useRef<boolean>(false);
+  const isMountedRef = useRef<boolean>(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
@@ -187,6 +194,12 @@ export function AiFollowupGenerator({
     inFlightRef.current = true;
     setIsGenerating(true);
 
+    let didTimeout = false;
+    const timeoutId = window.setTimeout(() => {
+      didTimeout = true;
+      controller.abort();
+    }, CLIENT_FETCH_TIMEOUT_MS);
+
     void (async () => {
       try {
         const supabase = createClient();
@@ -196,7 +209,7 @@ export function AiFollowupGenerator({
         } = await supabase.auth.getSession();
 
         if (sessionError || !session?.access_token) {
-          if (!controller.signal.aborted) {
+          if (isMountedRef.current && !controller.signal.aborted) {
             setErrorMessage(
               "Your sign-in session expired. Please refresh or sign in again."
             );
@@ -240,7 +253,7 @@ export function AiFollowupGenerator({
           payload = null;
         }
 
-        if (controller.signal.aborted) {
+        if (!isMountedRef.current || controller.signal.aborted) {
           return;
         }
 
@@ -249,10 +262,11 @@ export function AiFollowupGenerator({
         }
 
         if (!response.ok || !payload?.draft) {
-          setErrorMessage(
-            payload?.error ||
-              "Unable to generate a follow-up draft right now. Please try again."
-          );
+          const fallbackMessage =
+            response.status === 429 || response.status >= 500
+              ? BUSY_ERROR_FALLBACK
+              : "Unable to generate a follow-up draft right now. Please try again.";
+          setErrorMessage(payload?.error || fallbackMessage);
           return;
         }
 
@@ -263,22 +277,29 @@ export function AiFollowupGenerator({
         });
         router.refresh();
       } catch (err) {
+        if (didTimeout) {
+          if (isMountedRef.current) {
+            setErrorMessage(BUSY_ERROR_FALLBACK);
+          }
+          return;
+        }
         if (err instanceof DOMException && err.name === "AbortError") {
           return;
         }
-        if (!controller.signal.aborted) {
-          setErrorMessage(
-            "Unable to generate a follow-up draft right now. Please try again."
-          );
+        if (isMountedRef.current && !controller.signal.aborted) {
+          setErrorMessage(BUSY_ERROR_FALLBACK);
         }
       } finally {
+        window.clearTimeout(timeoutId);
         if (abortControllerRef.current === controller) {
           abortControllerRef.current = null;
         }
         inFlightRef.current = false;
         lastRequestFinishedAtRef.current = Date.now();
-        setIsGenerating(false);
-        setGenerationMode(null);
+        if (isMountedRef.current) {
+          setIsGenerating(false);
+          setGenerationMode(null);
+        }
       }
     })();
   }

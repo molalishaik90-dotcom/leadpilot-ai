@@ -6,7 +6,10 @@ import {
   type AiMessageTone,
   type AiUsageSummary,
 } from "@/app/dashboard/types";
-import { generateWhatsAppFollowupDraft } from "@/lib/ai/followup-generator";
+import {
+  AI_SERVICE_BUSY_MESSAGE,
+  generateWhatsAppFollowupDraft,
+} from "@/lib/ai/followup-generator";
 import {
   checkAiGenerationQuota,
   checkRecentAiBurstInDb,
@@ -26,8 +29,6 @@ import { checkAiBurstRateLimit } from "@/lib/security/rate-limit";
 const MAX_REQUEST_BODY_CHARS = 12_000;
 const MAX_GOAL_OR_NOTES_LENGTH = 680;
 const ALLOWED_TONE_SET = new Set<string>(AI_MESSAGE_TONES);
-// Replaces legacy gemini-2.5-flash with current gemini-3.8-flash per @google/genai guidelines.
-const ENDPOINT_GEMINI_MODEL = "gemini-3.8-flash";
 
 interface GenerateDraftPayload {
   leadName: string;
@@ -408,22 +409,20 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const generation = await generateWhatsAppFollowupDraft(
-      {
-        gymName: validation.data.gymName,
-        leadName: validation.data.leadName,
-        leadSource: resolvedSource,
-        leadStatus: resolvedStatus,
-        leadNotes: validation.data.goalOrNotes,
-        interests: null,
-        tone: validation.data.tone,
-        previousDraft: validation.data.previousDraft,
-      },
-      { model: ENDPOINT_GEMINI_MODEL }
-    );
+    const generation = await generateWhatsAppFollowupDraft({
+      gymName: validation.data.gymName,
+      leadName: validation.data.leadName,
+      leadSource: resolvedSource,
+      leadStatus: resolvedStatus,
+      leadNotes: validation.data.goalOrNotes,
+      interests: null,
+      tone: validation.data.tone,
+      previousDraft: validation.data.previousDraft,
+    });
 
     if (!generation.ok) {
-      const errorStatus = generation.code === "NOT_CONFIGURED" ? 503 : 502;
+      const errorStatus =
+        generation.code === "NOT_CONFIGURED" || generation.isBusy ? 503 : 502;
       return jsonResponse(
         {
           error: generation.error,
@@ -463,9 +462,9 @@ export async function POST(request: NextRequest) {
   } catch {
     return jsonResponse(
       {
-        error: "Unable to generate a follow-up draft right now. Please try again.",
+        error: AI_SERVICE_BUSY_MESSAGE,
       },
-      500
+      503
     );
   }
 }

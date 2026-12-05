@@ -14,10 +14,19 @@ import {
   sanitizeAiContextText,
 } from "@/lib/security/input";
 
-// gemini-3.8-flash substitutes deprecated gemini-2.5-flash per current Gemini API SDK guidelines.
-const DEFAULT_FOLLOWUP_MODEL = "gemini-3.8-flash";
+// Use fast Flash-Lite / Flash models configurable via env vars with 503/overload fallback.
+const DEFAULT_FOLLOWUP_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_FALLBACK_MODEL = "gemini-3.8-flash";
 const LEGACY_GEMINI_MODEL_PATTERN = /^gemini-(?:1\.|2\.0|2\.5)/i;
-const GEMINI_TIMEOUT_MS = 15_000;
+
+const GEMINI_TOTAL_TIMEOUT_MS = 15_000;
+const GEMINI_PRIMARY_ATTEMPT_TIMEOUT_MS = 9_000;
+const GEMINI_RETRY_DELAY_MS = 450;
+const MIN_RETRY_REMAINING_MS = 2_500;
+const MAX_RETRY_ATTEMPTS = 1; // At most 1 quick retry after initial attempt.
+
+export const AI_SERVICE_BUSY_MESSAGE =
+  "AI draft service is busy right now—please try again in a few seconds.";
 
 const SOURCE_LABEL_MAP: Record<string, string> = Object.fromEntries(
   LEAD_SOURCE_OPTIONS.map((option) => [option.value, option.label])
@@ -70,6 +79,7 @@ export type FollowupDraftGenerationResult =
     ok: false;
     code: "NOT_CONFIGURED" | "API_ERROR";
     error: string;
+    isBusy?: boolean;
   };
 
 function normalizeDraftOutput(rawText: string): string {
@@ -144,40 +154,172 @@ function buildFollowupPrompt(data: FollowupDraftPromptInput): string {
   return lines.join("\n");
 }
 
-function classifyGeminiFailure(err: unknown): string {
-  const status =
-    typeof err === "object" && err !== null && "status" in err
-      ? Number((err as { status?: unknown }).status)
-      : null;
+interface GeminiFailureAnalysis {
+  error: string;
+  retryable: boolean;
+  isBusy: boolean;
+  reason: string;
+}
 
-  if (status === 429) {
-    return "AI service is temporarily busy. Please wait a moment and try again.";
-  }
+const AI_AUTH_UNAVAILABLE_MESSAGE =
+  "AI draft generation is temporarily unavailable. Please contact support or try again shortly.";
 
-  if (status === 401 || status === 403) {
-    return "AI draft generation is temporarily unavailable. Please contact support or try again shortly.";
-  }
-
-  const rawMessage = err instanceof Error ? err.message.toLowerCase() : "";
-  if (rawMessage.includes("rate") || rawMessage.includes("quota") || rawMessage.includes("429")) {
-    return "AI service rate limit reached. Please wait a moment and try again.";
-  }
-  if (rawMessage.includes("api key") || rawMessage.includes("unauthorized") || rawMessage.includes("permission")) {
-    return "AI draft generation is temporarily unavailable. Please contact support or try again shortly.";
-  }
-  if (rawMessage.includes("timeout") || rawMessage.includes("timed out") || rawMessage.includes("aborted")) {
-    return "The AI request timed out. Please try again.";
+function extractNumericStatus(err: unknown): number | null {
+  if (typeof err !== "object" || err === null) {
+    return null;
   }
 
-  return "Unable to generate a follow-up draft right now. Please try again.";
+  const record = err as {
+    status?: unknown;
+    statusCode?: unknown;
+    cause?: unknown;
+  };
+
+  for (const candidate of [record.status, record.statusCode]) {
+    if (typeof candidate === "number" && Number.isFinite(candidate)) {
+      return candidate;
+    }
+  }
+
+  if (typeof record.cause === "object" && record.cause !== null && "status" in record.cause) {
+    const causeStatus = (record.cause as { status?: unknown }).status;
+    if (typeof causeStatus === "number" && Number.isFinite(causeStatus)) {
+      return causeStatus;
+    }
+  }
+
+  return null;
 }
 
 function extractErrorStatus(err: unknown): number | string | null {
-  if (typeof err !== "object" || err === null || !("status" in err)) {
-    return null;
+  const numeric = extractNumericStatus(err);
+  if (numeric !== null) {
+    return numeric;
   }
-  const raw = (err as { status?: unknown }).status;
-  return typeof raw === "number" || typeof raw === "string" ? raw : null;
+  if (typeof err === "object" && err !== null && "status" in err) {
+    const raw = (err as { status?: unknown }).status;
+    return typeof raw === "string" ? raw : null;
+  }
+  return null;
+}
+
+function analyzeGeminiFailure(err: unknown): GeminiFailureAnalysis {
+  const status = extractNumericStatus(err);
+  const errorName = err instanceof Error ? err.name.toLowerCase() : "";
+  const rawMessage = (err instanceof Error ? err.message : String(err ?? "")).toLowerCase();
+
+  if (
+    status === 401 ||
+    status === 403 ||
+    rawMessage.includes("api key") ||
+    rawMessage.includes("unauthorized") ||
+    rawMessage.includes("permission")
+  ) {
+    return {
+      error: AI_AUTH_UNAVAILABLE_MESSAGE,
+      retryable: false,
+      isBusy: false,
+      reason: "auth_error",
+    };
+  }
+
+  if (
+    status === 503 ||
+    status === 429 ||
+    rawMessage.includes("high demand") ||
+    rawMessage.includes("overloaded") ||
+    rawMessage.includes("unavailable") ||
+    rawMessage.includes("resource_exhausted") ||
+    rawMessage.includes("rate") ||
+    rawMessage.includes("quota") ||
+    rawMessage.includes("busy") ||
+    rawMessage.includes("503") ||
+    rawMessage.includes("429")
+  ) {
+    return {
+      error: AI_SERVICE_BUSY_MESSAGE,
+      retryable: true,
+      isBusy: true,
+      reason: status === 503 ? "service_unavailable_503" : "rate_or_demand",
+    };
+  }
+
+  if (
+    status === 408 ||
+    status === 500 ||
+    status === 502 ||
+    status === 504 ||
+    errorName.includes("abort") ||
+    errorName.includes("timeout") ||
+    rawMessage.includes("timeout") ||
+    rawMessage.includes("timed out") ||
+    rawMessage.includes("aborted") ||
+    rawMessage.includes("abort") ||
+    rawMessage.includes("econnreset") ||
+    rawMessage.includes("fetch failed") ||
+    rawMessage.includes("network")
+  ) {
+    return {
+      error: AI_SERVICE_BUSY_MESSAGE,
+      retryable: true,
+      isBusy: true,
+      reason:
+        errorName.includes("abort") ||
+        errorName.includes("timeout") ||
+        rawMessage.includes("timeout") ||
+        rawMessage.includes("abort")
+          ? "timeout"
+          : "transient_error",
+    };
+  }
+
+  if (
+    status === 404 ||
+    (status === 400 && (rawMessage.includes("model") || rawMessage.includes("not found")))
+  ) {
+    return {
+      error: AI_SERVICE_BUSY_MESSAGE,
+      retryable: true,
+      isBusy: true,
+      reason: "model_unavailable",
+    };
+  }
+
+  return {
+    error: AI_SERVICE_BUSY_MESSAGE,
+    retryable: status === null || status >= 500,
+    isBusy: true,
+    reason: "unexpected_error",
+  };
+}
+
+function classifyInteractionErrors(errors: unknown): GeminiFailureAnalysis {
+  let serialized = "";
+  try {
+    serialized = JSON.stringify(errors ?? "").toLowerCase();
+  } catch {
+    serialized = String(errors ?? "").toLowerCase();
+  }
+
+  if (
+    serialized.includes("api key") ||
+    serialized.includes("unauthorized") ||
+    serialized.includes("permission")
+  ) {
+    return {
+      error: AI_AUTH_UNAVAILABLE_MESSAGE,
+      retryable: false,
+      isBusy: false,
+      reason: "interaction_auth_error",
+    };
+  }
+
+  return {
+    error: AI_SERVICE_BUSY_MESSAGE,
+    retryable: true,
+    isBusy: true,
+    reason: "interaction_unsuccessful",
+  };
 }
 
 function toSafeErrorMessage(err: unknown, apiKey: string): string {
@@ -210,41 +352,72 @@ function logUnsuccessfulInteraction(
   });
 }
 
-function resolveActiveGeminiModel(preferred?: string): string {
+function resolveActiveGeminiModel(preferred?: string, fallbackDefault = DEFAULT_FOLLOWUP_MODEL): string {
   const candidate = preferred?.trim() || "";
   if (!candidate || LEGACY_GEMINI_MODEL_PATTERN.test(candidate)) {
-    return DEFAULT_FOLLOWUP_MODEL;
+    return fallbackDefault;
   }
   return candidate;
 }
 
-/**
- * Generates a WhatsApp-style follow-up draft via the Gemini Interactions API
- * strictly on the server using GEMINI_API_KEY.
- */
-export async function generateWhatsAppFollowupDraft(
-  data: FollowupDraftPromptInput,
-  options?: { model?: string }
-): Promise<FollowupDraftGenerationResult> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
-    return {
-      ok: false,
-      code: "NOT_CONFIGURED",
-      error:
-        "AI message generation is not enabled on this server yet. Please contact support to activate AI drafts.",
-    };
-  }
+function resolveModelPair(options?: { model?: string; fallbackModel?: string }): {
+  primaryModel: string;
+  fallbackModel: string;
+} {
+  const configuredPrimary =
+    options?.model?.trim() ||
+    process.env.GEMINI_FOLLOWUP_MODEL?.trim() ||
+    process.env.GEMINI_MODEL?.trim();
+  const primaryModel = resolveActiveGeminiModel(configuredPrimary, DEFAULT_FOLLOWUP_MODEL);
 
-  const configuredModel = process.env.GEMINI_FOLLOWUP_MODEL?.trim();
-  const model = resolveActiveGeminiModel(options?.model || configuredModel);
-  const client = new GoogleGenAI({ apiKey });
+  const defaultAlt =
+    primaryModel === DEFAULT_FOLLOWUP_MODEL
+      ? DEFAULT_FALLBACK_MODEL
+      : DEFAULT_FOLLOWUP_MODEL;
+
+  const configuredFallback =
+    options?.fallbackModel?.trim() ||
+    process.env.GEMINI_FOLLOWUP_FALLBACK_MODEL?.trim() ||
+    process.env.GEMINI_FALLBACK_MODEL?.trim();
+  const resolvedFallback = resolveActiveGeminiModel(configuredFallback, defaultAlt);
+  const fallbackModel = resolvedFallback === primaryModel ? defaultAlt : resolvedFallback;
+
+  return { primaryModel, fallbackModel };
+}
+
+function delayMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+type SingleAttemptOutcome =
+  | {
+    ok: true;
+    result: Extract<FollowupDraftGenerationResult, { ok: true }>;
+  }
+  | {
+    ok: false;
+    error: string;
+    retryable: boolean;
+    isBusy: boolean;
+  };
+
+async function executeSingleInteraction(params: {
+  client: GoogleGenAI;
+  apiKey: string;
+  model: string;
+  promptInput: string;
+  timeoutMs: number;
+}): Promise<SingleAttemptOutcome> {
+  const attemptController = new AbortController();
+  const timeoutHandle = setTimeout(() => {
+    attemptController.abort(new Error("Gemini request timed out"));
+  }, params.timeoutMs);
 
   try {
-    const interaction = await client.interactions.create(
+    const interaction = await params.client.interactions.create(
       {
-        model,
-        input: buildFollowupPrompt(data),
+        model: params.model,
+        input: params.promptInput,
         system_instruction: SYSTEM_INSTRUCTION,
         generation_config: {
           max_output_tokens: 500,
@@ -252,7 +425,14 @@ export async function generateWhatsAppFollowupDraft(
         },
         store: false,
       },
-      { timeout_ms: GEMINI_TIMEOUT_MS }
+      {
+        timeout_ms: params.timeoutMs,
+        // Disable SDK multi-attempt exponential backoff (up to 5 tries) so our bounded 15s budget holds.
+        retries: { strategy: "none" },
+        fetch_options: {
+          signal: attemptController.signal,
+        },
+      }
     );
 
     if (
@@ -263,13 +443,15 @@ export async function generateWhatsAppFollowupDraft(
       logUnsuccessfulInteraction(
         interaction.status,
         interaction.errors,
-        model,
-        Boolean(apiKey)
+        params.model,
+        Boolean(params.apiKey)
       );
+      const analysis = classifyInteractionErrors(interaction.errors);
       return {
         ok: false,
-        code: "API_ERROR",
-        error: "Unable to generate a follow-up draft right now. Please try again.",
+        error: analysis.error,
+        retryable: analysis.retryable,
+        isBusy: analysis.isBusy,
       };
     }
 
@@ -278,36 +460,125 @@ export async function generateWhatsAppFollowupDraft(
       logUnsuccessfulInteraction(
         interaction.status,
         interaction.errors,
-        model,
-        Boolean(apiKey)
+        params.model,
+        Boolean(params.apiKey)
       );
       return {
         ok: false,
-        code: "API_ERROR",
-        error: "AI returned an empty draft. Please try regenerating.",
+        error: AI_SERVICE_BUSY_MESSAGE,
+        retryable: true,
+        isBusy: true,
       };
     }
 
     return {
       ok: true,
-      message,
-      model,
-      promptTokens: interaction.usage?.total_input_tokens ?? null,
-      outputTokens: interaction.usage?.total_output_tokens ?? null,
-      totalTokens: interaction.usage?.total_tokens ?? null,
+      result: {
+        ok: true,
+        message,
+        model: params.model,
+        promptTokens: interaction.usage?.total_input_tokens ?? null,
+        outputTokens: interaction.usage?.total_output_tokens ?? null,
+        totalTokens: interaction.usage?.total_tokens ?? null,
+      },
     };
   } catch (err) {
+    const analysis = analyzeGeminiFailure(err);
     console.error("[AI Followup] Gemini request failed:", {
       errorName: err instanceof Error ? err.name : typeof err,
       status: extractErrorStatus(err),
-      message: toSafeErrorMessage(err, apiKey),
-      model,
-      hasApiKey: Boolean(apiKey),
+      reason: analysis.reason,
+      message: toSafeErrorMessage(err, params.apiKey),
+      model: params.model,
+      hasApiKey: Boolean(params.apiKey),
     });
     return {
       ok: false,
-      code: "API_ERROR",
-      error: classifyGeminiFailure(err),
+      error: analysis.error,
+      retryable: analysis.retryable,
+      isBusy: analysis.isBusy,
+    };
+  } finally {
+    clearTimeout(timeoutHandle);
+  }
+}
+
+/**
+ * Generates a WhatsApp-style follow-up draft via the Gemini Interactions API
+ * strictly on the server using GEMINI_API_KEY, with a 15-second budget and
+ * at most one quick fallback retry on 503/high-demand errors.
+ */
+export async function generateWhatsAppFollowupDraft(
+  data: FollowupDraftPromptInput,
+  options?: { model?: string; fallbackModel?: string }
+): Promise<FollowupDraftGenerationResult> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    return {
+      ok: false,
+      code: "NOT_CONFIGURED",
+      isBusy: false,
+      error:
+        "AI message generation is not enabled on this server yet. Please contact support to activate AI drafts.",
     };
   }
+
+  const { primaryModel, fallbackModel } = resolveModelPair(options);
+  const client = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      timeout: GEMINI_TOTAL_TIMEOUT_MS,
+      retryOptions: { attempts: 1 },
+    },
+  });
+
+  const deadlineMs = Date.now() + GEMINI_TOTAL_TIMEOUT_MS;
+  const promptInput = buildFollowupPrompt(data);
+  let lastFailure: Extract<SingleAttemptOutcome, { ok: false }> | null = null;
+
+  for (let attempt = 0; attempt <= MAX_RETRY_ATTEMPTS; attempt += 1) {
+    const remainingMs = deadlineMs - Date.now();
+    if (remainingMs <= 0) {
+      break;
+    }
+
+    const isRetry = attempt > 0;
+    const model = isRetry ? fallbackModel : primaryModel;
+    const attemptTimeoutMs = isRetry
+      ? remainingMs
+      : Math.min(GEMINI_PRIMARY_ATTEMPT_TIMEOUT_MS, remainingMs);
+
+    const outcome = await executeSingleInteraction({
+      client,
+      apiKey,
+      model,
+      promptInput,
+      timeoutMs: Math.max(1_000, attemptTimeoutMs),
+    });
+
+    if (outcome.ok) {
+      return outcome.result;
+    }
+
+    lastFailure = outcome;
+
+    const hasNextAttempt = attempt < MAX_RETRY_ATTEMPTS;
+    const timeRemainingBeforeDelay = deadlineMs - Date.now();
+    if (
+      !hasNextAttempt ||
+      !outcome.retryable ||
+      timeRemainingBeforeDelay < GEMINI_RETRY_DELAY_MS + MIN_RETRY_REMAINING_MS
+    ) {
+      break;
+    }
+
+    await delayMs(GEMINI_RETRY_DELAY_MS);
+  }
+
+  return {
+    ok: false,
+    code: "API_ERROR",
+    isBusy: lastFailure?.isBusy ?? true,
+    error: lastFailure?.error ?? AI_SERVICE_BUSY_MESSAGE,
+  };
 }

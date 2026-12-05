@@ -307,17 +307,21 @@ export default function DashboardPage(props: PageProps<"/dashboard">) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="glass-navbar sticky top-0 z-50">
-        <Container className="flex h-18 items-center justify-between gap-4">
+        <Container className="flex h-18 items-center justify-between gap-2 sm:gap-4">
           <BrandLogo />
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <Link
               href="/dashboard/settings"
-              className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:text-sm"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:px-3 sm:py-2 sm:text-sm"
             >
               <Settings className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
               Settings
             </Link>
-            <Badge variant="accent">Workspace Dashboard</Badge>
+            <span className="hidden shrink-0 sm:inline-flex">
+              <Badge variant="accent" className="whitespace-nowrap">
+                Workspace Dashboard
+              </Badge>
+            </span>
           </div>
         </Container>
       </header>
