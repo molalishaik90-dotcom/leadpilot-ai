@@ -24,7 +24,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#070b14",
+  themeColor: "#050914",
 };
 
 export const metadata: Metadata = {
@@ -33,8 +33,8 @@ export const metadata: Metadata = {
     "Manage leads, generate personalized AI follow-ups, schedule follow-up reminders, and track customer conversions for gyms, fitness studios, dental clinics, and salons.",
   appleWebApp: {
     capable: true,
-    title: "LeadPilot AI",
     statusBarStyle: "black-translucent",
+    title: "LeadPilot AI",
   },
 };
 
