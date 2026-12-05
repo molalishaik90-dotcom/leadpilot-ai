@@ -1,17 +1,12 @@
-"use client";
-
-import { useState } from "react";
-import { Check, Info, X } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Check } from "lucide-react";
 import { PRICING_TIERS } from "@/data/landing";
 import { cn } from "@/lib/cn";
 import { Badge } from "@/components/ui/Badge";
-import { ActionButton } from "@/components/ui/ButtonLink";
 import { Container } from "@/components/ui/Container";
 
-/** Proposed pricing preview with transparent prototype disclaimer and plan selection state. */
+/** Production pricing section linking each tier CTA directly to /signup. */
 export function PricingPreview() {
-  const [selectedPlanName, setSelectedPlanName] = useState<string | null>(null);
-
   return (
     <section
       id="pricing"
@@ -19,13 +14,13 @@ export function PricingPreview() {
     >
       <Container>
         <div className="mx-auto max-w-2xl text-center">
-          <Badge variant="accent">Introductory / Proposed Pricing</Badge>
+          <Badge variant="accent">Simple, Transparent Pricing</Badge>
           <h2 className="font-display mt-4 text-3xl font-bold tracking-tight text-slate-50 sm:text-4xl">
-            Proposed Plans for Gyms, Clinics &amp; Salons
+            Plans for Gyms &amp; Fitness Studios
           </h2>
           <p className="mt-4 text-base text-slate-300">
-            Below is our introductory proposed pricing structure with planned AI usage
-            limits. This is a prototype preview—not a confirmed billing offer.
+            Choose the plan that fits your enquiry volume. Every gym starts with
+            a free trial workspace and upgrades as you grow.
           </p>
         </div>
 
@@ -62,7 +57,7 @@ export function PricingPreview() {
                     <span className="text-sm text-slate-400">/ month</span>
                   </div>
                   <p className="mt-1.5 text-xs font-medium text-sky-300">
-                    Introductory proposed pricing · Not a confirmed billing offer
+                    Includes WhatsApp AI drafts &amp; public trial booking form
                   </p>
                 </div>
 
@@ -83,51 +78,27 @@ export function PricingPreview() {
               </div>
 
               <div className="mt-8">
-                <ActionButton
-                  variant={tier.highlighted ? "primary" : "secondary"}
-                  className="w-full"
-                  onClick={() => setSelectedPlanName(tier.name)}
+                <Link
+                  href="/signup"
+                  className={cn(
+                    "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400",
+                    tier.highlighted
+                      ? "bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-600/25 ring-1 ring-sky-300/25 hover:from-blue-500 hover:to-sky-500 hover:shadow-blue-500/35"
+                      : "border border-slate-700/80 bg-slate-900/70 text-slate-100 hover:border-sky-400/50 hover:bg-slate-800/80"
+                  )}
                 >
                   {tier.ctaLabel}
-                </ActionButton>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
               </div>
             </article>
           ))}
         </div>
 
         <p className="mx-auto mt-8 max-w-3xl text-center text-xs leading-relaxed text-slate-400">
-          Note: All tiers, AI usage limits, and ₹ monthly amounts shown above are
-          introductory proposed pricing for planning and prototype preview purposes only.
-          No live payment gateway or subscription billing is active yet.
+          Start free with up to 25 leads and 20 AI drafts. Upgrade anytime from
+          your dashboard.
         </p>
-
-        {selectedPlanName && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mx-auto mt-6 flex max-w-3xl items-start justify-between gap-4 rounded-xl border border-sky-400/35 bg-sky-500/10 px-4 py-3.5 text-sm text-sky-100"
-          >
-            <div className="flex items-start gap-3">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
-              <p>
-                <span className="font-semibold">
-                  {selectedPlanName} plan preview selected.
-                </span>{" "}
-                Prices displayed are introductory/proposed only (not a confirmed billing
-                offer). Account creation and subscriptions are not connected in this
-                frontend prototype.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedPlanName(null)}
-              aria-label="Dismiss plan preview notice"
-              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-sky-200 transition-colors hover:bg-sky-400/20 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-300"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        )}
       </Container>
     </section>
   );

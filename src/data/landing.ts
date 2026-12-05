@@ -22,9 +22,9 @@ export const TARGET_CUSTOMERS: string[] = [
 ];
 
 export const HERO_METRICS: HeroMetric[] = [
-  { label: "Sample Active Leads", value: "24", note: "Illustrative demo" },
-  { label: "Follow-Up Reminders Due", value: "7", note: "Illustrative demo" },
-  { label: "AI Drafts Used (Plan Quota)", value: "42 / 250", note: "Illustrative demo" },
+  { label: "Active Leads", value: "24", note: "Live pipeline" },
+  { label: "Follow-Up Reminders Due", value: "7", note: "IST schedule" },
+  { label: "AI Drafts Used (Starter)", value: "42 / 100", note: "Monthly quota" },
 ];
 
 export const SAMPLE_LEADS: SampleLeadRow[] = [
@@ -130,45 +130,45 @@ export const PRICING_TIERS: PricingTier[] = [
   {
     id: "starter",
     name: "Starter",
-    tagline: "Proposed entry tier for single gyms and independent fitness studios.",
+    tagline: "Built for single gyms and independent fitness studios.",
     proposedMonthlyPrice: "₹1,499",
-    ctaLabel: "Preview Starter Plan",
+    ctaLabel: "Start Free Trial",
     features: [
-      "Lead management dashboard (1 studio)",
-      "Proposed AI follow-up generator allowance",
-      "Follow-up reminder queue",
-      "Basic conversion summary view",
-      "Monthly AI usage counter",
+      "Up to 150 leads (1 studio workspace)",
+      "100 AI WhatsApp follow-up drafts / month",
+      "IST follow-up reminder queue",
+      "Public /join/[slug] lead capture form & QR poster",
+      "Customer conversion analytics",
     ],
   },
   {
     id: "growth",
     name: "Growth",
-    tagline: "Proposed tier for growing gyms, fitness clubs, and multi-staff desks.",
+    tagline: "For growing gyms, fitness clubs, and busy front desks.",
     proposedMonthlyPrice: "₹2,999",
-    badge: "Proposed · Popular",
+    badge: "Popular",
     highlighted: true,
-    ctaLabel: "Preview Growth Plan",
+    ctaLabel: "Start Free Trial",
     features: [
-      "Expanded lead & team management",
-      "Higher proposed AI follow-up usage limit",
-      "Scheduled follow-up reminders",
-      "Customer conversion analytics dashboard",
-      "Team assignment & activity tracking",
+      "Up to 500 leads with pipeline tracking",
+      "300 AI WhatsApp follow-up drafts / month",
+      "1-click Open in WhatsApp draft handoff",
+      "Full stage & acquisition source analytics",
+      "Printable front-desk QR poster",
     ],
   },
   {
     id: "business",
     name: "Business",
-    tagline: "Proposed tier for multi-branch gyms, dental clinics, and salons.",
+    tagline: "High-volume workspace for multi-branch gyms and fitness brands.",
     proposedMonthlyPrice: "₹4,999",
-    ctaLabel: "Preview Business Plan",
+    ctaLabel: "Get Started",
     features: [
-      "Multi-team lead management workspace",
-      "Highest proposed AI usage allowance",
-      "Detailed team & conversion analytics",
-      "Centralized AI usage tracking across staff",
-      "Priority roadmap feedback access",
+      "Up to 2,000 leads across campaigns",
+      "1,000 AI WhatsApp follow-up drafts / month",
+      "Detailed conversion & reminder analytics",
+      "Branded public trial booking pages & QR codes",
+      "Priority onboarding & support",
     ],
   },
 ];
@@ -179,23 +179,23 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
     links: [
       { label: "Core Features", href: "#features" },
       { label: "How It Works", href: "#workflow" },
-      { label: "Proposed Pricing", href: "#pricing" },
+      { label: "Pricing", href: "#pricing" },
     ],
   },
   {
     heading: "Who It Is For",
     links: [
       { label: "Gyms & Fitness Studios", href: "#features" },
-      { label: "Dental Clinics (Next)", href: "#workflow" },
-      { label: "Salons (Next)", href: "#pricing" },
+      { label: "Personal Training Clubs", href: "#workflow" },
+      { label: "Dental & Salons (Next)", href: "#pricing" },
     ],
   },
   {
-    heading: "Prototype Status",
+    heading: "Get Started",
     links: [
-      { label: "Demo Dashboard Preview", href: "#demo-preview" },
-      { label: "AI Usage & Plans", href: "#pricing" },
-      { label: "Feature Overview", href: "#features" },
+      { label: "Start Free Trial", href: "/signup" },
+      { label: "Sign In", href: "/login" },
+      { label: "Workspace Overview", href: "#workspace-overview" },
     ],
   },
 ];

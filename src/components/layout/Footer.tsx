@@ -2,7 +2,7 @@ import { FOOTER_COLUMNS } from "@/data/landing";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Container } from "@/components/ui/Container";
 
-/** SaaS landing page footer with brand summary, section links, and prototype status. */
+/** SaaS landing page footer with brand summary and product links. */
 export function Footer() {
   return (
     <footer className="border-t border-slate-800/80 bg-[#040711] py-14">
@@ -20,7 +20,7 @@ export function Footer() {
                 aria-hidden="true"
                 className="h-2 w-2 rounded-full bg-sky-400"
               />
-              Frontend Prototype · Illustrative Demo Preview
+              Built for Gyms &amp; Fitness Studios
             </div>
           </div>
 
@@ -47,7 +47,7 @@ export function Footer() {
 
         <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-slate-800/80 pt-8 text-xs text-slate-400 sm:flex-row sm:items-center">
           <p>© 2026 LeadPilot AI. All rights reserved.</p>
-          <p>Frontend Prototype · Next.js · TypeScript · Tailwind CSS</p>
+          <p>LeadPilot AI · AI WhatsApp Follow-Up &amp; Gym CRM</p>
         </div>
       </Container>
     </footer>

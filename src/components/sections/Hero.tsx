@@ -1,8 +1,8 @@
-import { ArrowRight, CheckCircle2, Info, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
 import { HERO_METRICS, SAMPLE_LEADS, TARGET_CUSTOMERS } from "@/data/landing";
 import { cn } from "@/lib/cn";
 import { Badge } from "@/components/ui/Badge";
-import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Container } from "@/components/ui/Container";
 import type { SampleLeadRow } from "@/types/landing";
 
@@ -12,7 +12,7 @@ const STAGE_BADGE_STYLE: Record<SampleLeadRow["stage"], string> = {
   Converted: "border-emerald-400/30 bg-emerald-400/10 text-emerald-300",
 };
 
-/** Above-the-fold SaaS hero with lead follow-up positioning and illustrative demo preview. */
+/** Above-the-fold SaaS hero with lead follow-up positioning and workspace snapshot. */
 export function Hero() {
   return (
     <section className="relative overflow-hidden pb-20 pt-14 sm:pb-24 sm:pt-20 lg:pt-24">
@@ -45,13 +45,19 @@ export function Hero() {
           </p>
 
           <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
-            <ButtonLink href="#pricing" variant="primary" className="w-full sm:w-auto">
-              View Proposed Plans
+            <Link
+              href="/signup"
+              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 ring-1 ring-sky-300/25 transition-all duration-200 hover:from-blue-500 hover:to-sky-500 hover:shadow-blue-500/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:w-auto"
+            >
+              Start Free Trial
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </ButtonLink>
-            <ButtonLink href="#features" variant="secondary" className="w-full sm:w-auto">
-              Explore Features
-            </ButtonLink>
+            </Link>
+            <Link
+              href="/login"
+              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900/70 px-5 py-2.5 text-sm font-semibold text-slate-100 transition-colors hover:border-sky-400/50 hover:bg-slate-800/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:w-auto"
+            >
+              Log In
+            </Link>
           </div>
 
           <ul
@@ -67,8 +73,8 @@ export function Hero() {
           </ul>
         </div>
 
-        {/* Illustrative Demo Dashboard Preview */}
-        <div id="demo-preview" className="mx-auto mt-14 max-w-5xl scroll-mt-24">
+        {/* Workspace Overview Snapshot */}
+        <div id="workspace-overview" className="mx-auto mt-14 max-w-5xl scroll-mt-24">
           <div className="glass-panel relative overflow-hidden rounded-2xl p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
               <div className="flex min-w-0 items-center gap-3">
@@ -78,12 +84,12 @@ export function Hero() {
                   <span className="h-2.5 w-2.5 rounded-full bg-slate-600" />
                 </div>
                 <span className="truncate font-mono text-xs text-slate-300">
-                  sample-gym-studio / enquiries-dashboard-demo
+                  ironpeak-fitness / dashboard
                 </span>
               </div>
               <Badge variant="neutral" className="shrink-0">
-                <Info className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-                Illustrative Demo Data
+                <Sparkles className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                Sample Gym Workspace
               </Badge>
             </div>
 
@@ -147,8 +153,8 @@ export function Hero() {
             </div>
 
             <p className="mt-4 text-center text-xs text-slate-400">
-              Prototype preview only: dashboard metrics and sample studio enquiries above
-              are illustrative demo data. No database or automated messaging is connected.
+              Manage walk-ins, Instagram enquiries, AI WhatsApp follow-up drafts,
+              and IST reminder queues from one workspace.
             </p>
           </div>
         </div>

@@ -1,10 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { NAV_LINKS } from "@/data/landing";
 import { BrandLogo } from "@/components/ui/BrandLogo";
-import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Container } from "@/components/ui/Container";
 
 /** Responsive frosted-glass top navigation bar with accessible mobile drawer. */
@@ -35,10 +35,19 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          <ButtonLink href="#pricing" variant="primary">
-            Proposed Plans
+          <Link
+            href="/login"
+            className="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold text-slate-200 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+          >
+            Log In
+          </Link>
+          <Link
+            href="/signup"
+            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 ring-1 ring-sky-300/25 transition-all duration-200 hover:from-blue-500 hover:to-sky-500 hover:shadow-blue-500/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+          >
+            Start Free
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </ButtonLink>
+          </Link>
         </div>
 
         <button
@@ -73,16 +82,22 @@ export function Navbar() {
                 {link.label}
               </a>
             ))}
-            <div className="mt-3 border-t border-white/10 pt-4">
-              <ButtonLink
-                href="#pricing"
-                variant="primary"
-                className="w-full"
+            <div className="mt-3 flex flex-col gap-2 border-t border-white/10 pt-4">
+              <Link
+                href="/login"
                 onClick={closeMenu}
+                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900/70 px-5 py-2.5 text-sm font-semibold text-slate-100 transition-colors hover:border-sky-400/50 hover:bg-slate-800/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
               >
-                Proposed Plans
+                Log In
+              </Link>
+              <Link
+                href="/signup"
+                onClick={closeMenu}
+                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 ring-1 ring-sky-300/25 transition-all duration-200 hover:from-blue-500 hover:to-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+              >
+                Start Free
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </ButtonLink>
+              </Link>
             </div>
           </nav>
         </div>
